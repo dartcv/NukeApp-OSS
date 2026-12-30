@@ -3,6 +3,7 @@ package io.github.nuke.oss.query.defs
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.HostClass
 import io.github.nuke.oss.query.MethodQuery
+import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 
 @QueryGroup("danmaku")
@@ -26,6 +27,20 @@ object DanmakuQueries {
     /** The bubble that opens then. */
     object Popover : HostClass("com.bytedance.dux.popover.DuxPopover")
 
-    /** How a danmaku looks; it prints its colour. */
-    object Style : ClassQuery(version = 1, { matcher { usingStrings("DDanmakuConfig(alpha=", ", textColor=") } })
+    /** How a danmaku looks; it prints its colour. Since Douyin 41.7.0 all of them share one, without what is not about looks. */
+    object Style : ClassQuery(version = 2, {
+        matcher {
+            addAnyOf { usingStrings("DDanmakuConfig(alpha=", ", textColor=") }
+            addAnyOf { usingStrings("DDanmakuConfig(textColor=") }
+        }
+    })
+
+    /** Where the drawing of one danmaku gets that shared one from. */
+    @DependsOn(Style::class)
+    object StyleOfOne : MethodQuery(version = 1, { context ->
+        matcher {
+            returnType = context.className(Style)
+            paramCount = 0
+        }
+    })
 }

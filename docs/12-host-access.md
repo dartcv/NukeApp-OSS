@@ -29,6 +29,8 @@ object AdQueries {
 
 抖音的数据模型越来越多地混淆字段名，但 JSON 里的名字留在 `@SerializedName` 注解中。`fieldOrNull`、`typeOrNull` 和 `set` 先找 Java 字段名，没有时再按 JSON 名找；`serializedOrNull` 的顺序相反，两者可能指不同字段时用它。
 
+`copyOf(对象)` 得到一份字段相同的副本，不运行构造器：抖音 41.7 起，一些类的构造器被内联后整个消失。
+
 ## 3. 实现抖音的接口与抽象类
 
 - 接口用 `HostProxy.create(类型) { method, arguments -> ... }`，接口的类来自查询。`hashCode`、`equals` 和 `toString` 它自己回答；返回 `null` 时按返回类型换成 0、`false` 或抖音那一份 `Unit`。

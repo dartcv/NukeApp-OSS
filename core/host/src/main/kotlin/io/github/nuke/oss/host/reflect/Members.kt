@@ -55,6 +55,21 @@ object Members {
         field.set(owner, value)
     }
 
+    /** Another object with the same values in its fields. No constructor runs: Douyin's build takes them out of some classes. */
+    fun copyOf(owner: Any): Any {
+        val copy = checkNotNull(allocate.invoke(unsafe, owner.javaClass))
+        for (field in superclasses(owner.javaClass).flatMap { it.declaredFields.asSequence() }) {
+            if (Modifier.isStatic(field.modifiers)) continue
+            field.isAccessible = true
+            field.set(copy, field.get(owner))
+        }
+        return copy
+    }
+
+    // Not in the SDK, but there on every Android; Gson makes its objects this way too.
+    private val unsafe: Any by lazy { Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)!! }
+    private val allocate: Method by lazy { unsafe.javaClass.getMethod("allocateInstance", Class::class.java) }
+
     private fun fieldNamed(owner: Any, name: String): Field? =
         knownOf(owner.javaClass).fields.getOrPut(name) { Optional.ofNullable(findField(owner.javaClass, name)) }.orElse(null)
 

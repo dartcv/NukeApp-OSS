@@ -54,6 +54,30 @@ class DanmakuTest {
         assertEquals("older versions print them", "DDanmakuConfig(alpha=1, textColor=2)", MoreInfo.textOf(Style(1, 2, 3)))
     }
 
+    private class Shared private constructor() {
+        @JvmField var color = 0
+        @JvmField var stroke = 0
+        @JvmField var width = 0f
+        override fun toString() = "DyDDanmakuConfig(textColor=$color, textStrokeColor=$stroke)"
+        companion object { fun of(stroke: Int) = Shared().also { it.stroke = stroke; it.width = 1.5f } }
+    }
+    private class Drawing { fun style(): Shared? = null }
+
+    @Test fun aSharedStyleIsCopiedForEachDanmaku() {
+        val get = Drawing::class.java.getDeclaredMethod("style")
+        val scope = FakeScope(mapOf(DanmakuQueries.Style to Shared::class.java, DanmakuQueries.StyleOfOne to get)).install(Colorful)
+        val shared = Shared.of(7)
+        val drawings = List(40) { Drawing() }
+        fun styles(from: Shared?) = drawings.map { scope.call(get, receiver = it) { from } as Shared? }
+        val first = styles(shared)
+        assertTrue(first.none { it === shared } && first.map { it!!.color }.toSet().size > 1)
+        assertEquals(setOf(7 to 1.5f), first.map { it!!.stroke to it.width }.toSet())
+        assertEquals("Douyin's own stays", 0, shared.color)
+        assertTrue("the colour lasts", styles(shared).zip(first).all { (now, before) -> now === before })
+        assertTrue("until the style is another one", styles(Shared.of(8)).all { it!!.stroke == 8 })
+        assertEquals(listOf<Shared?>(null), styles(null).distinct())
+    }
+
     private open class Style(private val a: Int, private val b: Int, private val c: Int) { override fun toString() = "DDanmakuConfig(alpha=$a, textColor=$b)"; fun numbers() = listOf(a, c) }
     private class Child : Style(1, 2, 3)
 
