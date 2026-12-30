@@ -73,9 +73,12 @@ object AppQueries {
             usingStrings("LiveRoomAudienceWidget", "this room enableContributor  : ")
         }
     })
-    object ShowViewers : MethodQuery(version = 1, {
+
+    /** The number, two texts for it and whether it is hidden; since Douyin 41.7.0 one more switch follows. */
+    object ShowViewers : MethodQuery(version = 2, {
         matcher {
-            paramTypes("long", "java.lang.String", "java.lang.String", "boolean")
+            addAnyOf { paramTypes("long", "java.lang.String", "java.lang.String", "boolean") }
+            addAnyOf { paramTypes("long", "java.lang.String", "java.lang.String", "boolean", "boolean") }
             usingStrings("LiveRoomAudienceWidget", "onNewUserCountAdapter  isHidden : ")
         }
     })
