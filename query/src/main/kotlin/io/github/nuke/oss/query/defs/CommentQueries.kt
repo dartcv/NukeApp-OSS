@@ -75,6 +75,15 @@ object CommentQueries {
 
     /** Which buttons a comment has in the new screen, and the list of the old one. */
     object Buttons : ClassQuery(version = 1, { matcher { usingStrings("KCmtCellInteractiveButtonsUiState") } })
+
+    /** Make those of the new screen, from a comment or from others. */
+    @DependsOn(Buttons::class)
+    object NewButtons : MethodsQuery(version = 1, count = 1..4, find = { context ->
+        matcher {
+            modifiers(Modifier.STATIC)
+            returnType = context.className(Buttons)
+        }
+    })
     object ListAdapter : ClassQuery(version = 1, { matcher { usingEqStrings("showFooter: false", "showFooter: true") } })
 
     /** Makes the menu of a comment, and the view that this menu and that of a video have. */

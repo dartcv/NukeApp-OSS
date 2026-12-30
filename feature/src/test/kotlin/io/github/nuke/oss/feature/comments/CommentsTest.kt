@@ -122,6 +122,27 @@ class CommentsTest {
         assertThrows("neither screen", IllegalStateException::class.java) { FakeScope().install(HideButtons) }
     }
 
+    /** Its fields stand in another order than its values. */
+    private class Listed(@JvmField var f: Boolean = true, @JvmField var h: Boolean = true, @JvmField var count: Int = 1, @JvmField var b: Boolean = true) {
+        @JvmField var a = true; @JvmField var i = true; @JvmField var g = true; @JvmField var d = true; @JvmField var c = true
+        fun getObjects(): Array<Any?> = arrayOf("KCmtCellInteractiveButtonsUiState", count, a, b, c, d, f, g, h, i)
+        companion object { @JvmStatic fun make(comment: Any?): Listed? = null }
+    }
+
+    @Test fun buttonsWithoutAConstructor() {
+        val make = Listed::class.java.getDeclaredMethod("make", Any::class.java)
+        val scope = FakeScope(mapOf(CommentQueries.Buttons to Listed::class.java, CommentQueries.NewButtons to listOf(make))).install(HideButtons)
+        fun shown(made: Listed = Listed()) = (scope.call(make, null) { made } as Listed).getObjects().drop(2)
+        assertEquals(List(8) { true }, shown())
+        scope.values[HideButtons.like] = true
+        assertEquals(List(8) { it != 4 }, shown())
+        scope.values[HideButtons.dislike] = true
+        assertEquals(List(8) { it != 4 && it != 6 }, shown())
+        assertEquals("what Douyin hides stays so", List(8) { it != 4 && it != 6 && it != 0 }, shown(Listed().apply { a = false }))
+        assertNull(scope.call(make, null) { null })
+        assertThrows("nothing makes them", IllegalStateException::class.java) { FakeScope(mapOf(CommentQueries.Buttons to Listed::class.java)).install(HideButtons) }
+    }
+
     private class Tab(private val type: Int) { fun getPageType() = type }
 
     @Test fun tabsGoByTheirNumbers() {
