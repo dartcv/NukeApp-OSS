@@ -8,6 +8,7 @@ import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 import java.lang.reflect.Modifier
+import org.luckypray.dexkit.result.FieldData
 
 /** Sending and receiving chat messages the way Douyin's own chat does. */
 @QueryGroup("messages")
@@ -19,11 +20,10 @@ object MessageQueries {
     private const val TEXT = "com.ss.android.ugc.aweme.im.sdk.chat.model.TextContent"
     private const val SEND_LOG = "MessageSender_sendMessage"
 
-    /** Sends one message; made from a Map, then given the content and the receiver. */
-    object Sender : ClassQuery(version = 1, {
+    /** Sends one message; made from a Map by [NewSender], then given the content and the receiver. */
+    object Sender : ClassQuery(version = 2, {
         matcher {
             methods {
-                add { name = "<init>"; paramTypes("java.util.Map") }
                 add { paramTypes(CONTENT) }
                 add { returnType = "void"; invokeMethods { add { usingEqStrings(SEND_LOG) } } }
             }
@@ -67,9 +67,11 @@ object MessageQueries {
     @DependsOn(Sender::class, SendTask::class)
     object SenderTask : FieldQuery(version = 1, { context -> matcher { declaredClass = context.className(Sender); type = context.className(SendTask) } })
 
-    /** The conversation id in the task, for groups. */
+    /** The conversation id in the task, for groups. Another text there, which threads share, says how the sending goes. */
     @DependsOn(SendTask::class)
-    object TaskConversation : FieldQuery(version = 1, { context -> matcher { declaredClass = context.className(SendTask); type = "java.lang.String" } })
+    object TaskConversation : FieldQuery(version = 2, { context -> matcher { declaredClass = context.className(SendTask); type = "java.lang.String" } }) {
+        override fun accepts(field: FieldData) = !Modifier.isVolatile(field.modifiers)
+    }
 
     object NewText : HostMethod(TEXT, "static $TEXT *(String)")
 
