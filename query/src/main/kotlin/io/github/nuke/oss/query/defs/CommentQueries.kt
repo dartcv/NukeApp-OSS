@@ -188,6 +188,14 @@ object CommentQueries {
     /** Hears that the panel opened or closed. */
     object PanelChanged : HostMethod("com.ss.android.ugc.aweme.feed.quick.presenter.FeedCommentPresenter", "void onCommentDialogEvent(*)")
 
+    /** Whether it is open, in what this hears: the main page keeps it. Another number there tells the Activity. */
+    object PanelState : FieldQuery(version = 1, {
+        matcher {
+            type = "int"
+            addReadMethod { declaredClass = "com.ss.android.ugc.aweme.main.MainPageFragment"; name = "onCommentDialogEvent" }
+        }
+    })
+
     /** Sends what its first argument says; the server's answer has the comment then. */
     object Send : MethodQuery(version = 1, {
         matcher {

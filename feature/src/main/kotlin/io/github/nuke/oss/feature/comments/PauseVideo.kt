@@ -7,6 +7,7 @@ import io.github.nuke.oss.query.defs.CommentQueries
 import io.github.nuke.oss.query.defs.PlayerQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import java.lang.ref.WeakReference
 import java.lang.reflect.Modifier
@@ -14,6 +15,7 @@ import java.lang.reflect.Modifier
 /** Pauses the video while its comments are open, unless the user has done so. */
 @Feature(id = "comments.pause_video", category = Category.COMMENTS, hotToggle = true)
 @Requires(queries = [PlayerQueries.Engine::class, CommentQueries.PanelChanged::class])
+@Optional(queries = [CommentQueries.PanelState::class])
 object PauseVideo : FeatureEntry {
 
     private const val OPENED = 1
@@ -23,8 +25,11 @@ object PauseVideo : FeatureEntry {
         fun plain(name: String) = engine.declaredMethods.single { it.name == name && it.parameterCount == 0 && !it.isSynthetic }.apply { isAccessible = true }
         val play = plain("play")
         val pause = plain("pause")
-        val state = queries.method(CommentQueries.PanelChanged).parameterTypes[0].declaredFields
-            .single { it.type == Int::class.javaPrimitiveType && Modifier.isFinal(it.modifiers) && !Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
+        val told = queries.method(CommentQueries.PanelChanged).parameterTypes[0]
+        // Where Douyin's build leaves nothing final, only its own use tells the number from another one.
+        val state = if (isAvailable(CommentQueries.PanelState)) queries.field(CommentQueries.PanelState)
+        else told.declaredFields.single { it.type == Int::class.javaPrimitiveType && Modifier.isFinal(it.modifiers) && !Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
+        check(state.declaringClass == told) { "$state is not of the panel" }
 
         val lock = Any()
         var playing = WeakReference<Any>(null)

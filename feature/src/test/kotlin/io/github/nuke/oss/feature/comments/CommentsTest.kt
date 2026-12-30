@@ -202,7 +202,14 @@ class CommentsTest {
         val play = Engine::class.java.getDeclaredMethod("play")
         val pause = Engine::class.java.getDeclaredMethod("pause")
         val panel = method("panel")
-        val scope = FakeScope(mapOf(PlayerQueries.Engine to pause, CommentQueries.PanelChanged to panel)).install(PauseVideo)
+        val known = mapOf(PlayerQueries.Engine to pause, CommentQueries.PanelChanged to panel)
+        val state = Dialog::class.java.getDeclaredField("state")
+        FakeScope(known + (CommentQueries.PanelState to state)).install(PauseVideo)
+        assertThrows("a number of something else", IllegalStateException::class.java) {
+            FakeScope(known + (CommentQueries.PanelState to Flags::class.java.getDeclaredField("e"))).install(PauseVideo)
+        }
+        // An older Douyin: the number is the only final one.
+        val scope = FakeScope(known).install(PauseVideo)
         val engine = Engine()
         // What the feature calls does not go through its own Hooks here.
         fun panel(state: Int): List<String> {
