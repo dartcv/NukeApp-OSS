@@ -35,10 +35,10 @@ object ProfileQueries {
     })
 
     /** Opens somebody's page. */
-    object OpenPage : MethodQuery(version = 1, {
+    object OpenPage : MethodQuery(version = 2, {
         matcher {
             paramTypes("com.ss.android.ugc.aweme.profile.model.User")
-            usingStrings("enter_enterprise_homepage", "target_user_origin_follow_status")
+            usingStrings("target_user_origin_follow_status")
         }
     })
 
