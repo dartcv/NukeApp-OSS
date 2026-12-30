@@ -35,11 +35,11 @@ object ConfirmQueries {
     })
 
     /** Opens the daily of a friend from the ring around the avatar; the presenter's other method with this text takes nothing. */
-    object OpenDaily : MethodQuery(version = 1, {
+    object OpenDaily : MethodQuery(version = 2, {
         matcher {
             declaredClass { usingEqStrings("tryPreload isLoading, do nothing") }
             returnType = "void"
-            paramCount(1, 2)
+            paramCount(1, 3)
             usingEqStrings("animation_type")
         }
     })
