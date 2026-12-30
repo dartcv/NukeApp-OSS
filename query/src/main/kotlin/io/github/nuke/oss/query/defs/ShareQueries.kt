@@ -43,6 +43,7 @@ object ShareQueries {
 
     private const val THING = "com.ss.android.ugc.aweme.sharer.ui.SharePackage"
     private const val PANEL = "com.ss.android.ugc.aweme.im.share.aweme.only.sharepanel"
+    private const val CALLBACK = "com.ss.android.ugc.aweme.im.service.share.callback.IImShareCallback"
 
     /**
      * What it takes to add an action of our own: the panel gets its rows of actions, the class of all actions starts one with
@@ -61,7 +62,14 @@ object ShareQueries {
             }
         }
     })
-    object StartAction : HostMethod("$PANEL.core.IShareFunction", "void *(*)")
+    object StartAction : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "$PANEL.core.IShareFunction"
+            returnType = "void"
+            // The arguments of the panel. Another method of this shape takes the place that an action works in.
+            params { add { type { addField { type = CALLBACK } } } }
+        }
+    })
     object ActionLabel : MethodQuery(version = 1, {
         matcher {
             declaredClass = "$PANEL.function.MoreShareFunction"
@@ -93,7 +101,7 @@ object ShareQueries {
     /** Shares with friends, given as Douyin's own objects, and tells the third argument how that went. */
     object ShareWith : HostMethod(
         "com.ss.android.ugc.aweme.im.service.service.IImShareService",
-        "void shareWithCallBack($THING, java.util.List, com.ss.android.ugc.aweme.im.service.share.callback.IImShareCallback, com.ss.android.ugc.aweme.sharer.ui.ITipParams)",
+        "void shareWithCallBack($THING, java.util.List, $CALLBACK, com.ss.android.ugc.aweme.sharer.ui.ITipParams)",
     )
 
     private const val LIST = "androidx.recyclerview.widget.RecyclerView"
