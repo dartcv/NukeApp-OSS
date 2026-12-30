@@ -23,6 +23,7 @@ import io.github.nuke.oss.query.defs.VideoQueries
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Method
 
@@ -95,10 +96,14 @@ class FixedAnswersTest {
         assertThrows(IllegalStateException::class.java) { FakeScope(mapOf(FeedQueries.VideoGone to listOf(made))).install(KeepUnavailable) }
     }
 
+    @Test fun handlersWithoutConstructorsGoByTheirFields() {
+        assertFalse(KeepUnavailable.isPlain(Made::class.java))
+        assertTrue("no constructor and no field", KeepUnavailable.isPlain(Runnable::class.java))
+    }
+
     @Test fun severalChecksOfTheForwardActionAreRefused() {
         assertThrows(IllegalStateException::class.java) {
             FakeScope(mapOf(ChatQueries.CanForward to listOf(method("yesNo"), method("scan")))).install(AllowAnyForward)
         }
-        assertFalse(KeepUnavailable.isPlain(Made::class.java))
     }
 }

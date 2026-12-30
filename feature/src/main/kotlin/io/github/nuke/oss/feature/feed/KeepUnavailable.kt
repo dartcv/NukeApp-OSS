@@ -19,8 +19,12 @@ object KeepUnavailable : FeatureEntry {
         skip(*handlers.toTypedArray())
     }
 
-    /** The handlers that skip the video hold nothing; others with the same types are made with what they act on. */
+    /**
+     * The handlers that skip the video hold nothing; others with the same types are made with what they act on, or with the
+     * next handler. Douyin's build may leave no constructor to tell this by.
+     */
     internal fun isPlain(type: Class<*>): Boolean = type.declaredConstructors.let { all ->
-        all.count { Modifier.isPublic(it.modifiers) } == 1 && all.all { it.parameterCount == 0 }
+        if (all.isEmpty()) type.declaredFields.all { Modifier.isStatic(it.modifiers) }
+        else all.count { Modifier.isPublic(it.modifiers) } == 1 && all.all { it.parameterCount == 0 }
     }
 }
