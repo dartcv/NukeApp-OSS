@@ -209,11 +209,11 @@ const goodBody = [
 ].join('\n\n');
 
 test('a filled-in pull request passes, with the optional item left unticked', () => {
-  assert.deepEqual(intake.checkPullRequest({ title: 'fix(zygisk): read the library directory', body: goodBody, base: 'dev' }).problems, []);
+  assert.deepEqual(intake.checkPullRequest({ title: 'fix(zygisk): read the library directory', body: goodBody, base: 'master' }).problems, []);
 });
 
 test('titles follow the commit header rule', () => {
-  const problemsFor = (title) => intake.checkPullRequest({ title, body: goodBody, base: 'dev' }).problems;
+  const problemsFor = (title) => intake.checkPullRequest({ title, body: goodBody, base: 'master' }).problems;
   for (const good of ['feat: add a thing', 'fix(zygisk): x', 'refactor(rust)!: drop an ABI', 'docs(license): a b', 'chore(deps-dev): bump x', 'revert: undo it']) {
     assert.deepEqual(problemsFor(good), [], good);
   }
@@ -224,26 +224,26 @@ test('titles follow the commit header rule', () => {
   assert.ok(problemsFor('fix(zygisk): 修复库目录').some((problem) => problem.includes('英文')));
 });
 
-test('the target branch must be dev', () => {
-  for (const base of ['master', 'main', 'feat/x', undefined]) {
-    assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body: goodBody, base }).problems, ['目标分支必须是 dev'], String(base));
+test('the target branch must be master', () => {
+  for (const base of ['dev', 'main', 'feat/x', undefined]) {
+    assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body: goodBody, base }).problems, ['目标分支必须是 master'], String(base));
   }
 });
 
 test('the template left as it is does not pass', () => {
-  const problems = intake.checkPullRequest({ title: 'fix: x y', body: pullRequestTemplate, base: 'dev' }).problems;
+  const problems = intake.checkPullRequest({ title: 'fix: x y', body: pullRequestTemplate, base: 'master' }).problems;
   assert.deepEqual(problems, ['「变更说明」没有填写', '「验证」没有填写', '「检查清单」里标了（必须）的每一项都要勾选']);
 });
 
 test('a pull request without the template is named once', () => {
-  const problems = intake.checkPullRequest({ title: 'fix: x y', body: '改了点东西', base: 'dev' }).problems;
+  const problems = intake.checkPullRequest({ title: 'fix: x y', body: '改了点东西', base: 'master' }).problems;
   assert.deepEqual(problems, ['没有使用 PR 模板，不要删掉模板里的标题']);
-  assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body: null, base: 'dev' }).problems, ['没有使用 PR 模板，不要删掉模板里的标题']);
+  assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body: null, base: 'master' }).problems, ['没有使用 PR 模板，不要删掉模板里的标题']);
 });
 
 test('one required item left unticked is named', () => {
   const body = goodBody.replace('- [x]', '- [ ]');
-  assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body, base: 'dev' }).problems, ['「检查清单」里标了（必须）的每一项都要勾选']);
+  assert.deepEqual(intake.checkPullRequest({ title: 'fix: x y', body, base: 'master' }).problems, ['「检查清单」里标了（必须）的每一项都要勾选']);
 });
 
 // ---- who is held to the templates
@@ -283,7 +283,7 @@ function fake({ issue, pullRequest, labelExists = false }) {
 }
 const names = (calls) => calls.map(([name]) => name);
 const issueOf = (overrides) => ({ number: 7, state: 'open', labels: [], author_association: 'NONE', user: { type: 'User', login: 'a' }, body: '随便写写', title: 't', ...overrides });
-const pullOf = (overrides) => ({ number: 8, state: 'open', labels: [], author_association: 'NONE', user: { type: 'User', login: 'a' }, body: '随便写写', title: 'fix: x y', base: { ref: 'dev' }, merged: false, ...overrides });
+const pullOf = (overrides) => ({ number: 8, state: 'open', labels: [], author_association: 'NONE', user: { type: 'User', login: 'a' }, body: '随便写写', title: 'fix: x y', base: { ref: 'master' }, merged: false, ...overrides });
 
 test('an invalid issue is labelled, explained and closed as not planned', async () => {
   const { github, context, calls } = fake({ issue: issueOf() });

@@ -14,7 +14,7 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 
 ## 2 Git branches and commits
 
-- The integration branch is `dev`; branch from it as `feat/<name>`, `fix/<name>`, `refactor/<name>`. The code before the rewrite is at the tag `v0.1.2`.
+- The integration branch is `master`; branch from it as `feat/<name>`, `fix/<name>`, `refactor/<name>`. The code before the rewrite is at the tag `v0.1.2`.
 - Check `git status --short` and the branch before changing anything. Never reset, clean, force push or rewrite history over the user's work unless asked for that operation. Push only when asked, and confirm the remote branch afterwards.
 - Each commit covers one complete change. Stage by explicit path, review the staged diff and run `git diff --cached --check`.
 - Commits follow Conventional Commits, in English: `<type>(<scope>): <description>`. Breaking changes use `!` and a `BREAKING CHANGE:` footer. `tools/check_commit_msg.py` checks this in CI and in `.githooks/commit-msg` (`git config core.hooksPath .githooks`).
@@ -80,7 +80,7 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 # Single checks
 ./gradlew checkBoundaries checkStrings          # no native build; checkStrings runs KSP of all modules
 ./gradlew :app:testNative                       # Rust tests and Clippy
-python3 tools/check_commit_msg.py --range origin/dev..HEAD
+python3 tools/check_commit_msg.py --range origin/master..HEAD
 node --test .github/scripts/intake.test.cjs     # the checks of issues and pull requests
 
 # Page, in ui/web after `npm ci`

@@ -66,7 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("message_file", nargs="?", help="commit message file, as passed to the commit-msg hook")
-    source.add_argument("--range", dest="revision_range", help="git revision range such as origin/dev..HEAD")
+    source.add_argument("--range", dest="revision_range", help="git revision range such as origin/master..HEAD")
     args = parser.parse_args()
 
     if args.revision_range:

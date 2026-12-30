@@ -35,7 +35,7 @@ const PULL_REQUEST = {
   required: ['变更说明', '验证'],
   checklist: '检查清单',
   mustMark: /[（(]必须[）)]/,
-  targetBranch: 'dev',
+  targetBranch: 'master',
 };
 
 // The header rule of tools/check_commit_msg.py, for a pull request title.

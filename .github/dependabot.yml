@@ -2,7 +2,7 @@ version: 2
 updates:
   - package-ecosystem: gradle
     directory: /
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -12,7 +12,7 @@ updates:
 
   - package-ecosystem: cargo
     directory: /native/zygisk
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -22,7 +22,7 @@ updates:
 
   - package-ecosystem: cargo
     directory: /native/guard
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -32,7 +32,7 @@ updates:
 
   - package-ecosystem: cargo
     directory: /native/risk
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -42,7 +42,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /ui/web
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -52,7 +52,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: weekly
     commit-message:

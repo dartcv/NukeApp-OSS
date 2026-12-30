@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/dartcv/NukeApp-OSS/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/dartcv/NukeApp-OSS?style=flat-square&logo=github" /></a>
-  <a href="https://github.com/dartcv/NukeApp-OSS/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/dartcv/NukeApp-OSS/ci.yml?branch=dev&style=flat-square&label=CI" /></a>
+  <a href="https://github.com/dartcv/NukeApp-OSS/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/dartcv/NukeApp-OSS/ci.yml?branch=master&style=flat-square&label=CI" /></a>
   <a href="https://developer.android.com/"><img alt="Android" src="https://img.shields.io/badge/Android-arm64--v8a-3DDC84?style=flat-square&logo=android&logoColor=white" /></a>
 </p>
 
@@ -10,7 +10,7 @@
 
 NukeApp-OSS 是给**抖音**（`com.ss.android.ugc.aweme`）用的 Xposed / Zygisk 模块。装好以后，抖音的设置页里会多出一行「NukeApp-OSS」，点进去是一百多项功能开关。
 
-> **`dev` 分支现在是重写版，还没有在真机上测试过。** 旧版的功能都已搬到新的架构上，脚本功能和免 root 修补器 NukePatcher 除外，这两样不再提供。日常使用请先用旧版的 [v0.1.2](https://github.com/dartcv/NukeApp-OSS/releases/tag/v0.1.2)；愿意帮忙测试的话，按[测试清单](docs/testing-phase1.md)来。新版不读取旧版的配置。
+> **`master` 分支现在是重写版，还没有在真机上测试过。** 旧版的功能都已搬到新的架构上，脚本功能和免 root 修补器 NukePatcher 除外，这两样不再提供。日常使用请先用旧版的 [v0.1.2](https://github.com/dartcv/NukeApp-OSS/releases/tag/v0.1.2)；愿意帮忙测试的话，按[测试清单](docs/testing-phase1.md)来。新版不读取旧版的配置。
 
 ## 能做什么
 
