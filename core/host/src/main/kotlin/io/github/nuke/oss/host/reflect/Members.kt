@@ -33,7 +33,10 @@ object Members {
     /** The same, but null when there is no such method. */
     fun callOrNull(owner: Any, name: String, vararg arguments: Any?): Any? = methodOrNull(owner, name, arguments)?.let { invoke(it, owner, arguments) }
 
-    /** The value of the field [name]; null when it is null or there is no such field. */
+    /**
+     * The value of the field [name]; null when it is null or there is no such field. One that only JSON calls so counts too:
+     * Douyin renames the fields of more and more of its models.
+     */
     fun fieldOrNull(owner: Any, name: String): Any? = fieldNamed(owner, name)?.get(owner)
 
     /** What the field [name] can hold; null when there is no such field. */
@@ -75,13 +78,17 @@ object Members {
             // A bridge method leads to the same code with a wider type.
             .sortedBy { it.isBridge }
 
-    private fun findField(type: Class<*>, name: String): Field? =
+    private fun findField(type: Class<*>, name: String): Field? = ownNamed(type, name) ?: jsonNamed(type, name)
+
+    private fun findSerialized(type: Class<*>, name: String): Field? = jsonNamed(type, name) ?: ownNamed(type, name)
+
+    private fun ownNamed(type: Class<*>, name: String): Field? =
         superclasses(type).flatMap { it.declaredFields.asSequence() }.firstOrNull { it.name == name && !Modifier.isStatic(it.modifiers) }
             ?.apply { isAccessible = true }
 
-    private fun findSerialized(type: Class<*>, name: String): Field? =
+    private fun jsonNamed(type: Class<*>, name: String): Field? =
         superclasses(type).takeWhile { it != Any::class.java }.flatMap { it.declaredFields.asSequence() }
-            .firstOrNull { !Modifier.isStatic(it.modifiers) && name in serializedNames(it) }?.apply { isAccessible = true } ?: findField(type, name)
+            .firstOrNull { !Modifier.isStatic(it.modifiers) && name in serializedNames(it) }?.apply { isAccessible = true }
 
     /** The annotation is known by its name, since the host's Gson is not on the module's class path. */
     private fun serializedNames(field: Field): List<String> {

@@ -27,6 +27,8 @@ object AdQueries {
 
 `Members` 在对象的实际类里按名字找方法或字段，结果按类缓存：`call(对象, 名字, 参数...)`、`callOrNull`、`fieldOrNull`、`set`。只在下面的情况用它：对象由抖音交给模块，它的类名被混淆，成员名没有。例如 `AccountProxyService.userService()` 返回的账号服务。
 
+抖音的数据模型越来越多地混淆字段名，但 JSON 里的名字留在 `@SerializedName` 注解中。`fieldOrNull`、`typeOrNull` 和 `set` 先找 Java 字段名，没有时再按 JSON 名找；`serializedOrNull` 的顺序相反，两者可能指不同字段时用它。
+
 ## 3. 实现抖音的接口与抽象类
 
 - 接口用 `HostProxy.create(类型) { method, arguments -> ... }`，接口的类来自查询。`hashCode`、`equals` 和 `toString` 它自己回答；返回 `null` 时按返回类型换成 0、`false` 或抖音那一份 `Unit`。
