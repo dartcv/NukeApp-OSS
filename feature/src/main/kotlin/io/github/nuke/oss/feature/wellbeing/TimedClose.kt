@@ -21,6 +21,8 @@ import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.log.Log
 import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Modifier
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Closes Douyin after some time, in one of two ways. */
 @Feature(id = "wellbeing.timed_close", category = Category.WELLBEING)
@@ -77,18 +79,29 @@ object TimedClose : FeatureEntry {
     private fun FeatureScope.startOwnTimer() {
         val start = queries.method(AppQueries.StartCloseTimer).apply { isAccessible = true }
         val kind = checkNotNull(start.parameterTypes[1].enumConstants?.singleOrNull { (it as? Enum<*>)?.name == "STABLE_TIME" }) { "$start knows no fixed time" }
-        after(*start.declaringClass.declaredConstructors.filter { !it.isSynthetic }.toTypedArray()) {
-            val timer = receiver ?: return@after
-            // What it needs may not be there yet.
-            retry(attempts = 10, delayMs = RETRY_MS) {
-                try {
-                    start.invoke(timer, config[minutes] * 60L, kind, "long_press")
-                    true
-                } catch (e: InvocationTargetException) {
-                    Log.w("timer_failed", e.targetException)
-                    false
-                }
+        // What it needs may not be there yet.
+        fun startOn(timer: () -> Any) = retry(attempts = 10, delayMs = RETRY_MS) {
+            try {
+                start.invoke(timer(), config[minutes] * 60L, kind, "long_press")
+                true
+            } catch (e: InvocationTargetException) {
+                Log.w("timer_failed", e.targetException)
+                false
             }
         }
+        val type = start.declaringClass
+        val made = type.declaredConstructors.filter { !it.isSynthetic }
+        if (made.isNotEmpty()) {
+            after(*made.toTypedArray()) { receiver?.let { startOn { it } } }
+            return
+        }
+        // The class has one object, and Douyin's build leaves no constructor that would tell of it.
+        val only = type.declaredFields.single { it.type == type && Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
+        val isStarted = AtomicBoolean()
+        fun startOnce() {
+            if (isStarted.compareAndSet(false, true)) startOn { checkNotNull(only.get(null)) { "$only is empty" } }
+        }
+        ui.onActivity { _, front -> if (front) startOnce() }
+        if (ui.activity != null) startOnce()
     }
 }

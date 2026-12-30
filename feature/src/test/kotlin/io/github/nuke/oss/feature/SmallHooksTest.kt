@@ -1,5 +1,6 @@
 package io.github.nuke.oss.feature
 
+import android.app.Activity
 import io.github.nuke.oss.feature.ads.SkipDrama
 import io.github.nuke.oss.feature.feed.HideRelated
 import io.github.nuke.oss.feature.layout.HideAvatarFollow
@@ -9,6 +10,7 @@ import io.github.nuke.oss.feature.playback.NoResume
 import io.github.nuke.oss.feature.playback.PauseAtEnd
 import io.github.nuke.oss.feature.privacy.HideRead
 import io.github.nuke.oss.feature.quality.OfflineCacheCount
+import io.github.nuke.oss.feature.wellbeing.TimedClose
 import io.github.nuke.oss.query.defs.AdQueries
 import io.github.nuke.oss.query.defs.AppQueries
 import io.github.nuke.oss.query.defs.ChatQueries
@@ -124,6 +126,34 @@ class SmallHooksTest {
         assertEquals(listOf<Any?>(1, 1, 2), seen)
     }
 
+    @Suppress("unused") private enum class Kind { CUSTOM_TIME, STABLE_TIME }
+    private class Timer {
+        val calls = ArrayList<Any?>()
+        fun start(seconds: Long, kind: Kind, from: String) = Unit.also { calls.add(listOf(seconds, kind, from)) }
+    }
+    /** An interface has no constructor either. */
+    private interface OnlyTimer {
+        fun start(seconds: Long, kind: Kind, from: String)
+        companion object {
+            @JvmField val INSTANCE: OnlyTimer = object : OnlyTimer { override fun start(seconds: Long, kind: Kind, from: String) = Unit.also { started.add(listOf(seconds, kind, from)) } }
+        }
+    }
+
+    @Test fun douyinsOwnTimerStarts() {
+        fun install(type: Class<*>) = type.declaredMethods.single { it.name == "start" }.let { start ->
+            FakeScope(mapOf(AppQueries.StartCloseTimer to start)).apply { values[TimedClose.scheme] = TimedClose.Scheme.HOST; values[TimedClose.minutes] = 2 }.install(TimedClose)
+        }
+        val started = listOf<Any?>(listOf(120L, Kind.STABLE_TIME, "long_press"))
+        val timer = Timer()
+        install(Timer::class.java).apply { call(Timer::class.java.declaredConstructors.single(), receiver = timer) }.runPosted()
+        assertEquals(started, timer.calls)
+        val scope = install(OnlyTimer::class.java)
+        assertEquals("nothing is in front yet", emptyList<Any?>(), scope.apply { runPosted() }.let { SmallHooksTest.started.toList() })
+        for (front in listOf(false, true, true)) scope.fronts.single()(Activity(), front)
+        scope.runPosted()
+        assertEquals("only once", started, SmallHooksTest.started.toList())
+    }
+
     @Test fun readingIsHiddenWhereTheUserWants() {
         val read = method("read")
         val send = method("sendRead")
@@ -136,4 +166,6 @@ class SmallHooksTest {
         assertEquals(listOf(false, false, true, true), runs(HideRead.Mode.LISTED))
         assertEquals(listOf(true, true, false, false), runs(HideRead.Mode.UNLISTED))
     }
+
+    private companion object { val started = ArrayList<Any?>() }
 }
