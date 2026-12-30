@@ -36,6 +36,15 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 - Visible text lives in `:i18n` in three languages: English in `values/`, Simplified Chinese in `values-zh/`, Traditional Chinese in `values-b+zh+Hant/`. Write all three together; `checkStrings` fails otherwise.
 - Icons of the settings page come from Phosphor; do not draw your own. Reuse `ui/web/src/nukeui`.
 
+### How the parts meet
+
+- Start: an entry in `:core:loader` loads `ApplicationLoaderProfile` (`:app`, package `assembly`) by name. It is the only place that wires storage, queries, capabilities, features, MCP and the page together. The stages are ATTACH, CRITICAL, EARLY (the default of features) and DEFERRED, which follows the first frame.
+- Scan: DexKit runs only in the main process, in the background after the first frame, for the queries the cache lacks; until then what needs them is `PENDING`. The cache is keyed by the identity of Douyin's code. After changing what a DexKit query matches, raise its `version` by one, or release builds keep the old result. Debug builds scan again after every build and hide the mistake. `HostClass`, `HostMethod` and `HostField` derive their version.
+- Call: `caps.newCall` passes availability, permission and rate limit before it reaches the handler, which answers its `Reply` exactly once. Calls are typed inside the process and JSON only at the edges, MCP and the page.
+- Page: it speaks JSON-RPC over one bridge (`ui/bridge` in Kotlin, `ui/web/src/bridge` in TypeScript). Managing the module goes through `cap.call` to the `module.*` endpoints, most of them in `ManagementEndpoints.kt`, not through new bridge methods.
+- Catalog: KSP writes an index per module, and `:app` merges them into `ModuleCatalog` and `app/build/generated/ksp/debug/resources/catalog.json`, which shows what each query locks.
+- Adding something: docs/02 section 6 lists the files. String keys follow from ids with dots as underscores: `feature_<id>_title` and `_desc`, `cap_<id>_title` and `_desc`. The page shows features and their options, and MCP offers `PUBLIC` capabilities, without further code.
+
 ## 5 Hooks and lifecycle
 
 - One target has one underlying Hook; the shared scheduler runs all subscriptions on it. Disabling a feature must not break calls in flight.
@@ -62,10 +71,28 @@ The project is `NukeApp-OSS`, an Xposed and Zygisk module for Douyin (`com.ss.an
 ./gradlew check                    # tests, boundaries, strings, page, native; with a key also the release APK
 ./gradlew :app:assembleDebug       # debug APK with all three entries
 ./gradlew :app:apkSizeReport       # app/build/reports/apk-size.md, needs a key
+
+# One test class. The task is `test` in the JVM modules (:core:runtime, :protocol:codec, :capability:api,
+# :capability:runtime, :mcp, :ksp, :build-logic) and `testDebugUnitTest` in the Android ones, :app included.
+./gradlew :core:runtime:test --tests '*HookDispatcherTest'
+./gradlew :feature:testDebugUnitTest --tests '*SkipSplashAdTest'
+
+# Single checks
+./gradlew checkBoundaries checkStrings          # no native build; checkStrings runs KSP of all modules
+./gradlew :app:testNative                       # Rust tests and Clippy
+python3 tools/check_commit_msg.py --range origin/dev..HEAD
+node --test .github/scripts/intake.test.cjs     # the checks of issues and pull requests
+
+# Page, in ui/web after `npm ci`
+npx vitest run src/state.test.ts                # one test file; `npm test` runs all
+npm run dev                                     # in a browser with a simulated bridge, docs/10 section 10
+npm run build                                   # needs keys.gen.ts from ./gradlew :i18n:generateWebStringKeys
 ```
 
+- The toolchain is in the build section of `README.md`. The SDK comes from `sdk.dir` in `local.properties` or `ANDROID_HOME`. Every APK, debug too, needs the NDK, CMake and Rust; `-Pnuke.webui.skip=true` replaces the page by a placeholder where Node is missing.
 - Run one Gradle build at a time. Pure document changes need no build.
-- New behavior and fixes come with tests; Hook semantics, concurrency and rollback always do. JVM tests use the fakes in the modules' test sources, not Robolectric.
+- New behavior and fixes come with tests; Hook semantics, concurrency and rollback always do. JVM tests use the fakes in the modules' test sources, not Robolectric: `FakeBackend` for Hooks, `FakeScope` for features, compiled fixtures for KSP. Douyin's classes that a test needs are small stand-ins in its own test sources.
+- What only a phone can show is listed in `docs/testing-phase1.md` to `docs/testing-phase4.md`.
 - A release build runs only when signed with the project's own key (docs/04 section 9), so without that key only debug builds exist. A fork changes `CERTIFICATE` in `native/guard/src/lib.rs`.
 - Report JVM tests, compilation, artifact checks, installation and behavior in real Douyin separately; one never stands for another. Without a device, say which steps were not done.
 - Install test builds with `adb install -r`. Never uninstall, clear data or change the scope on your own.
