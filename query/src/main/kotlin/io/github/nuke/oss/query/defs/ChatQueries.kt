@@ -6,6 +6,7 @@ import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.query.MethodsQuery
 import io.github.nuke.oss.runtime.annotation.DependsOn
 import io.github.nuke.oss.runtime.annotation.QueryGroup
+import org.luckypray.dexkit.result.MethodData
 import java.lang.reflect.Modifier
 
 /** The chat page and what it tells the server. */
@@ -89,10 +90,26 @@ object ChatQueries {
         }
     })
 
-    /** A method of the row of friends above the list of chats. */
-    object FriendRow : MethodQuery(version = 1, {
-        matcher { usingStrings("add_payload StoryCoverPayload pos=", "add_payload LowerRightPayload pos=", "add_payload ColorRingPayload pos=") }
-    })
+    /**
+     * A method of the adapter of the friends above the list of chats: the one with the logs for its payloads, or since Douyin
+     * 41.7.0, where a row has these logs, the one that hands the payloads on to a row.
+     */
+    object FriendRow : MethodQuery(version = 2, {
+        matcher {
+            addAnyOf { usingStrings("add_payload StoryCoverPayload pos=", "add_payload LowerRightPayload pos=", "add_payload ColorRingPayload pos=") }
+            addAnyOf {
+                declaredClass = "com.ss.android.ugc.aweme.message2.onlinelist_refactor.DiffListAdapter"
+                name = "onBindViewHolder"
+                addInvoke {
+                    declaredClass { modifiers(Modifier.INTERFACE) }
+                    returnType = "void"
+                    paramTypes(null, "int", "java.util.List")
+                }
+            }
+        }
+    }) {
+        override fun accepts(method: MethodData) = method.declaredClass?.superClass?.name != "androidx.recyclerview.widget.RecyclerView\$ViewHolder"
+    }
 
     /** An emoji of the chat, and the server's list of them, by what they print. */
     object Emoji : MethodQuery(version = 1, { matcher { usingStrings("OnlineSmallEmoji={uri=", ", displayName=") } })

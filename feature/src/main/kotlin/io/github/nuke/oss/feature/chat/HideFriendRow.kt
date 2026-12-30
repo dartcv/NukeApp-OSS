@@ -15,7 +15,7 @@ object HideFriendRow : FeatureEntry {
 
     override fun FeatureScope.install() {
         val row = queries.method(ChatQueries.FriendRow).declaringClass
-        // It may come from a parent, which other lists have too.
+        // This may come from a parent, which other lists have too.
         val count = row.methods.single { it.name == "getItemCount" && it.parameterCount == 0 && !it.isBridge }
         before(count) { if (row.isInstance(receiver)) returnEarly(0) }
     }
