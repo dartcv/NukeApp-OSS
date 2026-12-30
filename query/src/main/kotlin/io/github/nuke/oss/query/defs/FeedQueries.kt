@@ -12,6 +12,8 @@ import java.lang.reflect.Modifier
 /** The stream of videos on the home page. */
 @QueryGroup("feed")
 object FeedQueries {
+    private const val REFRESH_LOG = "filterRecommendFeedRefreshAweme: deleteAweme, aid ="
+
     /** Asked when the feed comes back to the screen; answering true keeps the videos it has. */
     object ResumeGate : MethodQuery(version = 1, {
         matcher {
@@ -43,12 +45,22 @@ object FeedQueries {
         }
     })
 
-    /** Take the videos that the home page got, as their first argument: after a refresh, and at the end of the list. */
-    object ShowRefreshed : MethodQuery(version = 1, {
+    /**
+     * Take the videos that the home page got, as their first argument: after a refresh, and at the end of the list. The log
+     * of the first one stands in a method of its own since Douyin 41.7.0, which takes the same list.
+     */
+    object ShowRefreshed : MethodQuery(version = 2, {
         matcher {
             declaredClass = "com.ss.android.ugc.aweme.feed.panel.FullFeedFragmentPanel"
             returnType = "void"
-            usingStrings("filterRecommendFeedRefreshAweme: deleteAweme, aid =")
+            addAnyOf { usingStrings(REFRESH_LOG) }
+            addAnyOf {
+                addInvoke {
+                    modifiers(Modifier.STATIC)
+                    paramTypes("java.util.List")
+                    usingStrings(REFRESH_LOG)
+                }
+            }
         }
     })
     object ShowMore : MethodQuery(version = 1, {
@@ -70,8 +82,8 @@ object FeedQueries {
     })
 
     /** What the panel after a long press on a video shows. There are two equal copies, for two ways to build the panel. */
-    object PanelContent : MethodsQuery(version = 1, count = 1..4, find = {
-        matcher { usingStrings("ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
+    object PanelContent : MethodsQuery(version = 2, count = 1..4, find = {
+        matcher { printsAs("ConfigModuleRepoResult", "ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
     })
 
     /** The player goes on to another video, the first argument. */

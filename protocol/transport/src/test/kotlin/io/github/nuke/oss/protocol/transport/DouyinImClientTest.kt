@@ -68,6 +68,7 @@ class DouyinImClientTest {
         override fun isAvailable(query: Query) = true
         override fun clazz(query: SingleClassQuery) = error("unused")
         override fun constructor(query: SingleMethodQuery) = error("unused")
+        override fun executable(query: SingleMethodQuery) = error("unused")
         override fun field(query: SingleFieldQuery) = error("unused")
         override fun methods(query: MethodsQuery) = error("unused")
         override fun method(query: SingleMethodQuery): Method = when (query) {

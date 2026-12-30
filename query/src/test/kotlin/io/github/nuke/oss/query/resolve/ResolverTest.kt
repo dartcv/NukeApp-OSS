@@ -41,6 +41,16 @@ class ResolverTest {
         assertEquals(2, resolver.resolve(Methods, listOf("$owner->over(I)I", "$owner->over([[I)I")).size)
     }
 
+    @Test fun fieldsCanBeReadAndWritten() {
+        val sample = Sample("a", true)
+        val known = object : HostField(Sample::class.java.name, "String text") {}
+        for (query in listOf(AField, known)) {
+            val field = resolver.resolve(query, listOf("$owner->text:Ljava/lang/String;")).single() as java.lang.reflect.Field
+            field.set(sample, "b$query")
+            assertEquals("b$query", field.get(sample))
+        }
+    }
+
     @Test fun resolvesMethodsByExactSignature() {
         val array = resolver.resolve(AMethod, listOf("$owner->over([[I)I")).single() as Method
         assertEquals(Array<IntArray>::class.java, array.parameterTypes.single())
@@ -101,10 +111,15 @@ class ResolverTest {
 
     private class Ordered : Comparable<Ordered> { override fun compareTo(other: Ordered) = 0 }
 
+    @Suppress("unused")
+    private open class Counted { @JvmField protected var modCount = 0 }
+    @Suppress("unused")
+    private class Sized : Counted() { private var size = 0; @Transient private var elementData = emptyArray<Any?>(); fun size() = size to elementData }
+
     @Test fun hostFieldsAndClasses() {
-        fun field(declaration: String) = resolver.resolve(object : HostField("java.util.ArrayList", declaration) {}, emptyList()).single() as Field
+        fun field(declaration: String) = resolver.resolve(object : HostField(Sized::class.java.name, declaration) {}, emptyList()).single() as Field
         assertEquals("size", field("private int size").name)
-        assertEquals("inherited", java.util.AbstractList::class.java, field("int modCount").declaringClass)
+        assertEquals("inherited", Counted::class.java, field("int modCount").declaringClass)
         assertEquals("elementData", field("transient Object[] *").name)
         for (lost in listOf("long size", "static int size", "* nope", "static final *")) {
             assertThrows(lost, ReflectiveOperationException::class.java) { field(lost) }

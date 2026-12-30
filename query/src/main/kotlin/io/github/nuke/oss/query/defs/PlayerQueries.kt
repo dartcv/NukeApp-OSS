@@ -127,11 +127,12 @@ object PlayerQueries {
     object SeekBar : HostClass("com.ss.android.ugc.aweme.feed.ui.seekbar.CustomizedUISeekBar")
     object ProSeekBar : HostClass("com.ss.android.ugc.aweme.o.seekbar.views.seekbar.ProSeekBarView")
 
-    /** Whether the mode to only listen takes a video. */
-    object MayListen : MethodQuery(version = 1, {
+    /** Whether the mode to only listen takes a video; since Douyin 41.7.0 a list follows the two arguments. */
+    object MayListen : MethodQuery(version = 2, {
         matcher {
             returnType = "boolean"
-            paramTypes(AWEME, "java.lang.String")
+            addAnyOf { paramTypes(AWEME, "java.lang.String") }
+            addAnyOf { paramTypes(AWEME, "java.lang.String", "java.util.List") }
             usingEqStrings("listen_video_status")
         }
     })

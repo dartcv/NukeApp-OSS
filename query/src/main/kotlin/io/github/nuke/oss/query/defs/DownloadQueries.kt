@@ -102,7 +102,8 @@ object DownloadQueries {
             method.usingFields.none { use -> use.field.annotations.any { annotation -> annotation.elements.any { it.value.value == "ratio" } } }
     }
 
-    object DownloadAddress : FieldQuery(version = 1, { matcher { declaredClass = VIDEO; annotatedWith("download_addr") } })
+    /** Other addresses have names that contain this one. */
+    object DownloadAddress : FieldQuery(version = 2, { matcher { declaredClass = VIDEO; annotatedWith("download_addr", exact = true) } })
     object HasWatermark : FieldQuery(version = 1, { matcher { declaredClass = VIDEO; annotatedWith("has_watermark") } })
     object HasEndLogo : FieldQuery(version = 1, { matcher { declaredClass = VIDEO; annotatedWith("has_download_suffix_logo_addr") } })
 

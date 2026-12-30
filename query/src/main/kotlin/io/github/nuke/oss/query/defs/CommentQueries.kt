@@ -197,7 +197,12 @@ object CommentQueries {
     object TextMark : HostClass("com.ss.android.ugc.aweme.model.TextExtraStruct")
 
     /** A spoken comment before it is sent. */
-    object Voice : ClassQuery(version = 1, { matcher { addMethod { usingStrings("AudioModel(localFile=", ", waveList=") } } })
+    object Voice : ClassQuery(version = 2, {
+        matcher {
+            addField { type = "java.io.File" }
+            addMethod { printsAs("AudioModel", "AudioModel(localFile=", ", waveList=") }
+        }
+    })
 
     /** The cookies that Douyin has for its own pages on the web. */
     object WebCookie : MethodQuery(version = 1, {

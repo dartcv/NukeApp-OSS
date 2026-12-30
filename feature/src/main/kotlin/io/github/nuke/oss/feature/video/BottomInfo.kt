@@ -34,7 +34,7 @@ import java.util.WeakHashMap
 /** Adds a line below the text of a video, or shows Douyin's own one with the time and the place where that is hidden. */
 @Feature(id = "video.bottom_info", category = Category.VIDEO, hotToggle = true)
 @Requires(queries = [VideoQueries.Intro::class, FeedQueries.VideoChanged::class, FeedQueries.PageSelected::class, PlayerQueries.Progress::class])
-@Optional(queries = [VideoQueries.TimeVisibility::class, VideoQueries.PlaceMode::class, VideoQueries.PartModel::class])
+@Optional(queries = [VideoQueries.TimeVisibility::class, VideoQueries.TimeShown::class, VideoQueries.PlaceMode::class, VideoQueries.PartModel::class])
 object BottomInfo : FeatureEntry {
 
     private const val TEMPLATE = "{published} {duration}|{played}"
@@ -50,7 +50,8 @@ object BottomInfo : FeatureEntry {
 
     override fun FeatureScope.install() {
         addLines()
-        if (listOf(VideoQueries.TimeVisibility, VideoQueries.PlaceMode, VideoQueries.PartModel).all(::isAvailable)) showOwnLabel()
+        val tellsTime = isAvailable(VideoQueries.TimeVisibility) || isAvailable(VideoQueries.TimeShown)
+        if (tellsTime && isAvailable(VideoQueries.PlaceMode) && isAvailable(VideoQueries.PartModel)) showOwnLabel()
     }
 
     private fun FeatureScope.addLines() {
@@ -114,11 +115,15 @@ object BottomInfo : FeatureEntry {
         fun isWanted() = config[hostLabel] && !config[line]
         val model = queries.clazz(VideoQueries.PartModel)
         before(VideoQueries.PlaceMode) { if (isWanted()) returnEarly(1) }
-        mapResult<Int>(VideoQueries.TimeVisibility) { own ->
-            val video = args[0]?.takeIf { own == View.GONE && isWanted() && model.isInstance(it) }?.let { Members.callOrNull(it, "getAweme") }
+        fun isMissedIn(part: Any?): Boolean {
+            val video = part?.takeIf { isWanted() && model.isInstance(it) }?.let { Members.callOrNull(it, "getAweme") } ?: return false
             // Without a time the label would keep that of another video.
-            val hasTime = video != null && VideoFacts(video).createdAt != null
-            if (hasTime && Members.callOrNull(video, "isLive") != true && Members.callOrNull(video, "getAd") != true) View.VISIBLE else own
+            return VideoFacts(video).createdAt != null && Members.callOrNull(video, "isLive") != true && Members.callOrNull(video, "getAd") != true
+        }
+        if (isAvailable(VideoQueries.TimeVisibility)) {
+            mapResult<Int>(VideoQueries.TimeVisibility) { own -> if (own == View.GONE && isMissedIn(args[0])) View.VISIBLE else own }
+        } else {
+            mapResult<Boolean>(VideoQueries.TimeShown) { own -> own || isMissedIn(args[0]) }
         }
     }
 }

@@ -99,7 +99,7 @@ object SplashPage : HostClass(SPLASH)
 )
 ```
 
-- `@Optional(...)` 声明可选依赖：缺失时不锁定，运行时用 `scope.isAvailable(...)` 判断后降级。
+- `@Optional(...)` 声明可选依赖：缺失时不锁定，运行时用 `scope.isAvailable(...)` 判断后降级。功能一项也用不上时可以在 `install` 里报错放弃；若当时还有可选查询没扫描，这不算失败，功能等扫描后再试（见 [07](07-feature.md#4-作用域)）。
 - 运行时只能取得已声明的查询结果。取未声明的查询，调试构建直接抛 `UndeclaredQueryException`，发布构建记录诊断并锁定该调用方。这条规则保证静态依赖图与实际使用一致。
 
 ## 4. KSP 生成物与编译期校验
@@ -206,7 +206,8 @@ interface QueryResults {          // 由 FeatureScope / HandlerContext 提供，
     fun clazz(query: ClassQuery): Class<*>
     fun method(query: MethodQuery): Method
     fun constructor(query: MethodQuery): Constructor<*>
-    fun field(query: FieldQuery): Field
+    fun executable(query: MethodQuery): Executable   // 随抖音版本不同，找到的可能是方法，也可能是构造器
+    fun field(query: FieldQuery): Field              // 已设为可访问
     fun methods(query: MethodsQuery): List<Method>
 }
 ```

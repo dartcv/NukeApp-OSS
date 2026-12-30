@@ -35,7 +35,8 @@ object TrimLongPress : FeatureEntry {
 
     override fun FeatureScope.install() {
         val constructors = queries.methods(FeedQueries.PanelContent).map { it.declaringClass }.distinct()
-            .flatMap { type -> type.declaredConstructors.filter { !it.isSynthetic && it.parameterTypes.getOrNull(1) == List::class.java } }
+            // The one with default values may be all that Douyin's build left. A second call finds nothing more to take out.
+            .flatMap { type -> type.declaredConstructors.filter { it.parameterTypes.getOrNull(1) == List::class.java } }
         check(constructors.isNotEmpty()) { "The content of the panel is not made from a list" }
         after(*constructors.toTypedArray()) {
             val all = args[1] as? List<*> ?: return@after

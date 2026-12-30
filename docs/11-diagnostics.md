@@ -16,7 +16,7 @@
 | 状态 | 含义 | 如何解除 |
 |---|---|---|
 | `AVAILABLE` | 可用 | — |
-| `PENDING` | 依赖的查询尚未扫描（首次启动或缓存缺失） | 扫描完成；部分项目需要重启抖音 |
+| `PENDING` | 依赖的查询尚未扫描（首次启动或缓存缺失）；包括功能缺了它们就装不上的可选查询 | 扫描完成；部分项目需要重启抖音 |
 | `LOCKED_QUERY` | 依赖的查询失败：`NOT_FOUND`、`AMBIGUOUS`、`ERROR`、`RESOLVE_FAILED`、`DEPENDENCY_FAILED` | 抖音或模块更新后自动重扫；或手动"重新扫描" |
 | `LOCKED_DEPENDENCY` | 依赖的能力或事件被锁定 | 随上游解除 |
 | `LOCKED_FAILURE` | 存在未清除的失败记录 | 在诊断页清除记录 |

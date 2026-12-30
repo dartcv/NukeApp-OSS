@@ -37,6 +37,8 @@ import io.github.nuke.oss.runtime.log.Log
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.lang.reflect.Executable
+import java.lang.reflect.Method
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -62,9 +64,9 @@ object FriendGroups : FeatureEntry {
     }
 
     override fun FeatureScope.install() {
-        val create = queries.constructor(ShareQueries.NewFriendList)
+        val create = queries.executable(ShareQueries.NewFriendList)
         val thingOf = create.parameterTypes.single().only(queries.clazz(ShareQueries.SharedThing))
-        val listOf = create.declaringClass.only(queries.clazz(ShareQueries.ListView))
+        val view = queries.clazz(ShareQueries.ListView)
         val tools = StripTools(queries.clazz(ShareQueries.ListDecoration), queries.clazz(ShareQueries.ListTouch), queries.clazz(ShareQueries.ListGrid))
         val share = GroupShare(queries.method(ShareQueries.ShareWith).apply { isAccessible = true }) { post(action = it) }
         val isSharing = AtomicBoolean()
@@ -73,7 +75,8 @@ object FriendGroups : FeatureEntry {
         after(create) {
             val arguments = args[0] ?: return@after
             val thing = thingOf.get(arguments) ?: return@after
-            val list = listOf.get(receiver) as? ViewGroup ?: return@after
+            val made = madeBy(create, receiver, outcome) ?: return@after
+            val list = made.javaClass.only(view).get(made) as? ViewGroup ?: return@after
             val chosen = config[groups].ifEmpty { return@after }
             val panel = Panel(arguments, thing, list, thingOf::get)
             post {
@@ -112,6 +115,9 @@ object FriendGroups : FeatureEntry {
     } finally {
         isSharing.set(false)
     }
+
+    /** A method returns the object that a constructor is called on. */
+    internal fun madeBy(create: Executable, receiver: Any?, outcome: Outcome): Any? = if (create is Method) (outcome as? Outcome.Returned)?.value else receiver
 
     /** Null unless every one is a friend of [account] now: a group never gets a share in part. */
     internal fun usersOf(group: PeerGroup, account: String, friends: List<Any>): List<Any>? {

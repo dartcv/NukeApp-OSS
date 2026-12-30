@@ -4,6 +4,7 @@ import io.github.nuke.oss.feature.api.PeerGroup
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import io.github.nuke.oss.runtime.hook.Outcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -88,6 +89,17 @@ class FriendGroupsTest {
         } finally {
             main.shutdownNow()
         }
+    }
+
+    private class Friends(val shared: Any?) { fun list(shared: Any?): Friends = this }
+
+    @Test fun theListComesFromAConstructorOrAMethod() {
+        val made = Friends(null)
+        val constructor = Friends::class.java.declaredConstructors.single()
+        val method = Friends::class.java.getDeclaredMethod("list", Any::class.java)
+        assertSame(made, FriendGroups.madeBy(constructor, made, Outcome.Returned(null)))
+        assertSame(made, FriendGroups.madeBy(method, "service", Outcome.Returned(made)))
+        assertNull("none was made", FriendGroups.madeBy(method, "service", Outcome.Thrown(IllegalStateException())))
     }
 
     @Test fun aGroupIsAllOrNothing() {

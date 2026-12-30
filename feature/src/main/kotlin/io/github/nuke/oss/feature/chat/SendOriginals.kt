@@ -9,6 +9,7 @@ import io.github.nuke.oss.feature.common.tree
 import io.github.nuke.oss.query.defs.ChatScreenQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
 
@@ -17,9 +18,9 @@ import io.github.nuke.oss.runtime.hook.Outcome
 @Requires(
     queries = [
         ChatScreenQueries.NewMediaModel::class, ChatScreenQueries.SetOriginal::class, ChatScreenQueries.InitAlbum::class, ChatScreenQueries.AlbumModel::class,
-        ChatScreenQueries.ShopPicker::class, ChatScreenQueries.ShopPickerOriginal::class, ChatScreenQueries.SetChecked::class,
     ],
 )
+@Optional(queries = [ChatScreenQueries.ShopPicker::class, ChatScreenQueries.ShopPickerOriginal::class, ChatScreenQueries.SetChecked::class])
 object SendOriginals : FeatureEntry {
 
     override fun FeatureScope.install() {
@@ -30,7 +31,11 @@ object SendOriginals : FeatureEntry {
         after(ChatScreenQueries.InitAlbum) {
             if (outcome is Outcome.Returned) albumModel.invoke(receiver)?.let { setOriginal.invoke(it, true) }
         }
+        // Newer versions load that page from the server.
+        if (listOf(ChatScreenQueries.ShopPicker, ChatScreenQueries.ShopPickerOriginal, ChatScreenQueries.SetChecked).all(::isAvailable)) checkInShops()
+    }
 
+    private fun FeatureScope.checkInShops() {
         val shop = queries.clazz(ChatScreenQueries.ShopPicker)
         val setChecked = queries.method(ChatScreenQueries.SetChecked).apply { isAccessible = true }
         after(ChatScreenQueries.ShopPickerOriginal) {

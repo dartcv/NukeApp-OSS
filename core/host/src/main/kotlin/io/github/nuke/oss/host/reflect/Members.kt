@@ -33,7 +33,10 @@ object Members {
     /** The same, but null when there is no such method. */
     fun callOrNull(owner: Any, name: String, vararg arguments: Any?): Any? = methodOrNull(owner, name, arguments)?.let { invoke(it, owner, arguments) }
 
-    /** The value of the field [name]; null when it is null or there is no such field. */
+    /**
+     * The value of the field [name]; null when it is null or there is no such field. One that only JSON calls so counts too:
+     * Douyin renames the fields of more and more of its models.
+     */
     fun fieldOrNull(owner: Any, name: String): Any? = fieldNamed(owner, name)?.get(owner)
 
     /** What the field [name] can hold; null when there is no such field. */
@@ -51,6 +54,21 @@ object Members {
         val field = fieldNamed(owner, name) ?: throw NoSuchFieldException("${owner.javaClass.name}.$name")
         field.set(owner, value)
     }
+
+    /** Another object with the same values in its fields. No constructor runs: Douyin's build takes them out of some classes. */
+    fun copyOf(owner: Any): Any {
+        val copy = checkNotNull(allocate.invoke(unsafe, owner.javaClass))
+        for (field in superclasses(owner.javaClass).flatMap { it.declaredFields.asSequence() }) {
+            if (Modifier.isStatic(field.modifiers)) continue
+            field.isAccessible = true
+            field.set(copy, field.get(owner))
+        }
+        return copy
+    }
+
+    // Not in the SDK, but there on every Android; Gson makes its objects this way too.
+    private val unsafe: Any by lazy { Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)!! }
+    private val allocate: Method by lazy { unsafe.javaClass.getMethod("allocateInstance", Class::class.java) }
 
     private fun fieldNamed(owner: Any, name: String): Field? =
         knownOf(owner.javaClass).fields.getOrPut(name) { Optional.ofNullable(findField(owner.javaClass, name)) }.orElse(null)
@@ -75,13 +93,17 @@ object Members {
             // A bridge method leads to the same code with a wider type.
             .sortedBy { it.isBridge }
 
-    private fun findField(type: Class<*>, name: String): Field? =
+    private fun findField(type: Class<*>, name: String): Field? = ownNamed(type, name) ?: jsonNamed(type, name)
+
+    private fun findSerialized(type: Class<*>, name: String): Field? = jsonNamed(type, name) ?: ownNamed(type, name)
+
+    private fun ownNamed(type: Class<*>, name: String): Field? =
         superclasses(type).flatMap { it.declaredFields.asSequence() }.firstOrNull { it.name == name && !Modifier.isStatic(it.modifiers) }
             ?.apply { isAccessible = true }
 
-    private fun findSerialized(type: Class<*>, name: String): Field? =
+    private fun jsonNamed(type: Class<*>, name: String): Field? =
         superclasses(type).takeWhile { it != Any::class.java }.flatMap { it.declaredFields.asSequence() }
-            .firstOrNull { !Modifier.isStatic(it.modifiers) && name in serializedNames(it) }?.apply { isAccessible = true } ?: findField(type, name)
+            .firstOrNull { !Modifier.isStatic(it.modifiers) && name in serializedNames(it) }?.apply { isAccessible = true }
 
     /** The annotation is known by its name, since the host's Gson is not on the module's class path. */
     private fun serializedNames(field: Field): List<String> {

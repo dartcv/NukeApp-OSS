@@ -14,15 +14,18 @@ import java.lang.reflect.Method
 
 /** Turns cached descriptors into reflection objects of the host's [loader]. Classes are not initialized. */
 class Resolver(private val loader: ClassLoader) {
-    /** A Class, Method, Constructor or Field per descriptor; those of known classes need none. Throws ReflectiveOperationException. */
+    /**
+     * A Class, Method, Constructor or Field per descriptor; those of known classes need none. A field is there to be read and
+     * written, so it is accessible already. Throws ReflectiveOperationException.
+     */
     fun resolve(query: Query, descriptors: List<String>): List<Any> = reflecting {
         when (query) {
             is ClassQuery -> descriptors.map { type(Descriptors.className(it)) }
             is MethodQuery, is MethodsQuery -> descriptors.map { executable(Descriptors.member(it)) }
-            is FieldQuery -> descriptors.map { field(Descriptors.member(it)) }
+            is FieldQuery -> descriptors.map { field(Descriptors.member(it)).apply { isAccessible = true } }
             is HostClass -> listOf(type(query.className))
             is HostMethod -> listOf(single(candidates(query), query.className, query.signature))
-            is HostField -> listOf(single(candidates(query), query.className, query.declaration))
+            is HostField -> listOf(single(candidates(query), query.className, query.declaration).apply { isAccessible = true })
         }
     }
 

@@ -294,6 +294,19 @@ class ChatTest {
         assertEquals("on another page", false, box.isOn)
     }
 
+    @Test fun originalsAreCheckedWithoutThePageOfShops() {
+        val new = MediaModel::class.java.getDeclaredConstructor()
+        val scope = FakeScope(
+            mapOf(
+                ChatScreenQueries.NewMediaModel to new, ChatScreenQueries.SetOriginal to method(MediaModel::class.java, "set"),
+                ChatScreenQueries.InitAlbum to method(Album::class.java, "init"), ChatScreenQueries.AlbumModel to method(Album::class.java, "model"),
+                ChatScreenQueries.SetChecked to method(CheckBox::class.java, "setChecked"),
+            ),
+        ).install(SendOriginals)
+        val model = MediaModel().also { scope.call(new, receiver = it) }
+        assertEquals(true, model.original)
+    }
+
     // Recalled messages
 
     @Test fun recalledMessagesStay() {

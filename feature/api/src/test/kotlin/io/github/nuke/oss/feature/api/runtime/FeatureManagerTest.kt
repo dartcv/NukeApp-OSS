@@ -163,6 +163,31 @@ class FeatureManagerTest {
         assertEquals(FeatureState(FeatureStatus.AVAILABLE, enabled = true, installed = false, restartRequired = true), m.state("a.cold"))
     }
 
+    @Test fun givingUpBeforeTheScanIsNotAFailure() {
+        val needsOne = probe { check(it.isAvailable(Unscanned) || it.isAvailable(Lost)) }
+        enable("a.x")
+        val m = manager(descriptor("a.x", needsOne, hot = true, optional = listOf("q.Unscanned", "q.Lost")))
+        m.install(Stage.EARLY)
+        repeat(2) { m.configChanged() }
+        assertEquals("not tried again before there is something new", 1, needsOne.installs)
+        assertEquals(FeatureStatus.PENDING to "q.Unscanned", m.state("a.x").let { it.status to it.reasons.single().subjectId })
+        assertEquals(emptyList<Pair<String, FailurePhase>>(), failures)
+        queries.publish(mapOf("q.Unscanned" to QueryEntry(1, QueryStatus.OK, listOf("Ljava/lang/String;")), "q.Lost" to QueryEntry(1, QueryStatus.NOT_FOUND)))
+        m.dependenciesChanged()
+        assertTrue(m.state("a.x").installed)
+    }
+
+    @Test fun givingUpAfterTheScanIsAFailure() {
+        val needsOne = probe { check(it.isAvailable(Unscanned)) }
+        enable("a.x")
+        val m = manager(descriptor("a.x", needsOne, hot = true, optional = listOf("q.Unscanned")))
+        m.install(Stage.EARLY)
+        queries.publish(mapOf("q.Unscanned" to QueryEntry(1, QueryStatus.NOT_FOUND)))
+        repeat(2) { m.dependenciesChanged() }
+        assertEquals(FeatureStatus.LOCKED_FAILURE, m.state("a.x").status)
+        assertEquals(listOf("a.x" to FailurePhase.INSTALL), failures)
+    }
+
     @Test fun anOptionalResultThatCameLaterNeedsARestart() {
         val m = manager(descriptor("system.x", probe(), optional = listOf("q.Unscanned")), descriptor("system.y", probe(), optional = listOf("q.Found", "q.Lost")))
         m.install(Stage.EARLY)

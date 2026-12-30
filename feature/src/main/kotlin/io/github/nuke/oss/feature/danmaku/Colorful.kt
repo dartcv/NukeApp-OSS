@@ -3,18 +3,23 @@ package io.github.nuke.oss.feature.danmaku
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.after
+import io.github.nuke.oss.feature.api.mapResult
+import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.query.defs.DanmakuQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 
 /** Gives each danmaku a light colour by chance; every fourth stays white. */
 @Feature(id = "danmaku.colorful", category = Category.DANMAKU, hotToggle = true)
 @Requires(queries = [DanmakuQueries.Style::class])
+@Optional(queries = [DanmakuQueries.StyleOfOne::class])
 object Colorful : FeatureEntry {
 
     private const val WHITE = -1
@@ -25,12 +30,28 @@ object Colorful : FeatureEntry {
         val int = Int::class.javaPrimitiveType
         val constructors = style.declaredConstructors.filter { !it.isSynthetic && it.parameterTypes.getOrNull(1) == int }
         val numbers = style.declaredFields.filter { it.type == int && !Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
-        check(constructors.isNotEmpty() && numbers.isNotEmpty()) { "${style.name} has no colour" }
+        check(numbers.isNotEmpty() && (constructors.isNotEmpty() || isAvailable(DanmakuQueries.StyleOfOne))) { "${style.name} has no colour" }
         val color = AtomicReference<Field?>()
-        after(*constructors.toTypedArray()) {
-            val made = receiver?.takeIf { it.javaClass == style } ?: return@after
+        fun paint(made: Any) {
             val field = color.get() ?: checkNotNull(findColor(made, numbers)) { "None of the numbers of ${style.name} is the colour" }.also(color::set)
             field.setInt(made, lightColor(Random))
+        }
+        if (constructors.isEmpty()) return paintCopies(::paint)
+        after(*constructors.toTypedArray()) { receiver?.takeIf { it.javaClass == style }?.let(::paint) }
+    }
+
+    private class Copy(val shared: Any, val painted: Any)
+
+    /** All danmaku share one style: each gets a copy, and keeps it, since it asks again whenever it is drawn anew. */
+    private fun FeatureScope.paintCopies(paint: (Any) -> Unit) {
+        // By the danmaku's drawing. Guarded by itself.
+        val copies = WeakHashMap<Any, Copy>()
+        mapResult<Any?>(DanmakuQueries.StyleOfOne) { shared ->
+            val drawing = receiver
+            if (shared == null || drawing == null) return@mapResult shared
+            synchronized(copies) {
+                copies[drawing]?.takeIf { it.shared === shared } ?: Copy(shared, Members.copyOf(shared).also(paint)).also { copies[drawing] = it }
+            }.painted
         }
     }
 

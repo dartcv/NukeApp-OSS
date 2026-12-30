@@ -106,6 +106,21 @@ class ListsAndNumbersTest {
         assertEquals(4, all.size)
     }
 
+    private class OnlyDefaults(type: Int, @JvmField var modules: List<Module?>?, mask: Int = 0) { fun print() = Unit }
+
+    @Test fun thePanelOfAConstructorWithDefaults() {
+        val scope = FakeScope(mapOf(FeedQueries.PanelContent to listOf(method("print", OnlyDefaults::class.java))))
+        scope.values[TrimLongPress.groups] = setOf(TrimLongPress.Group.AUTH)
+        scope.install(TrimLongPress)
+        val all = listOf(Module("auth", null), Module("share", null))
+        val content = OnlyDefaults(1, all)
+        val synthetic = OnlyDefaults::class.java.declaredConstructors.single { it.isSynthetic }
+        scope.call(synthetic, 1, all, 0, 4, null, receiver = content)
+        assertEquals(listOf("share"), content.modules!!.map { it?.moduleId })
+        scope.call(synthetic, 1, null, 0, 6, null, receiver = content)
+        assertEquals("a list left out", listOf("share"), content.modules!!.map { it?.moduleId })
+    }
+
     @Test fun numbersAreWhole() {
         val round = method("round")
         val room = method("room")

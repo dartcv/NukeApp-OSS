@@ -11,17 +11,18 @@ import org.luckypray.dexkit.result.MethodData
 @QueryGroup("voice")
 object VoiceQueries {
     private const val CONTENT = "com.ss.android.ugc.aweme.im.sdk.chat.model.BaseContent"
+    private const val SESSION = "com.ss.android.ugc.aweme.im.sdk.chat.SessionInfo"
     private const val GSON = "com.ss.android.ugc.aweme.im.sdk.utils.GsonUtil"
 
     /** What a message has in it. */
     object Content : HostClass(CONTENT)
 
-    /** Makes the menu of a message. The last argument tells what the message allows, and what is returned does so too. */
-    object NewMenu : MethodQuery(version = 1, {
+    /** Makes the menu of a message. The fifth argument tells what the message allows, and what is returned does so too. */
+    object NewMenu : MethodQuery(version = 2, {
         matcher {
             declaredClass { usingEqStrings("message_menu_star_shop_config") }
-            paramCount = 5
-            paramTypes("android.content.Context", "com.ss.android.ugc.aweme.im.sdk.chat.SessionInfo", MessageQueries.MESSAGE, CONTENT, null)
+            addAnyOf { paramTypes("android.content.Context", SESSION, MessageQueries.MESSAGE, CONTENT, null) }
+            addAnyOf { paramTypes("android.content.Context", SESSION, MessageQueries.MESSAGE, CONTENT, null, null) }
         }
     })
 
