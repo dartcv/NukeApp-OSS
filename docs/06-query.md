@@ -99,7 +99,7 @@ object SplashPage : HostClass(SPLASH)
 )
 ```
 
-- `@Optional(...)` 声明可选依赖：缺失时不锁定，运行时用 `scope.isAvailable(...)` 判断后降级。
+- `@Optional(...)` 声明可选依赖：缺失时不锁定，运行时用 `scope.isAvailable(...)` 判断后降级。功能一项也用不上时可以在 `install` 里报错放弃；若当时还有可选查询没扫描，这不算失败，功能等扫描后再试（见 [07](07-feature.md#4-作用域)）。
 - 运行时只能取得已声明的查询结果。取未声明的查询，调试构建直接抛 `UndeclaredQueryException`，发布构建记录诊断并锁定该调用方。这条规则保证静态依赖图与实际使用一致。
 
 ## 4. KSP 生成物与编译期校验

@@ -54,6 +54,9 @@ class FeatureManager(
     private val locked = HashSet<String>()
     private val reached = HashSet<Stage>()
 
+    // Those that could not start with what was scanned so far. They are PENDING for as long as something optional is.
+    private val waiting = HashSet<String>()
+
     // Features on since the host started; for those of another process this tells whether they run there.
     private val onSinceStart = byId.keys.filterTo(HashSet(), ::isEnabled)
 
@@ -169,10 +172,13 @@ class FeatureManager(
         } catch (t: Throwable) {
             if (t is VirtualMachineError) throw t
             // A scope closed by callbackFailed makes the rest of install fail; that failure is already recorded.
-            if (scope?.isClosed != true) onFailure(d.id, FailurePhase.INSTALL, t)
+            val isRecorded = scope?.isClosed == true
+            // Without any of several optional queries a feature may give up. That says nothing before all of them were scanned.
+            val waits = !isRecorded && !d.system && optionalToScan(d, results) != null
+            if (!isRecorded && !waits) onFailure(d.id, FailurePhase.INSTALL, t)
             synchronized(lock) {
                 scopes -= d.id
-                if (!d.system) locked += d.id
+                if (waits) waiting += d.id else if (!d.system) locked += d.id
             }
             scope?.close()
         }
@@ -212,7 +218,11 @@ class FeatureManager(
     private fun missingQuery(d: FeatureDescriptor, results: QuerySnapshot): String? {
         val missing = d.requires.filter { results.entry(it).status != QueryStatus.OK }
         return missing.firstOrNull { results.entry(it).status != QueryStatus.PENDING } ?: missing.firstOrNull()
+            ?: if (synchronized(lock) { d.id in waiting }) optionalToScan(d, results) else null
     }
+
+    private fun optionalToScan(d: FeatureDescriptor, results: QuerySnapshot): String? =
+        d.optional.firstOrNull { results.entry(it).status == QueryStatus.PENDING }
 
     private fun contractStatus(d: FeatureDescriptor): FeatureStatus? =
         missingContract(d)?.let { if (it.isPending) FeatureStatus.PENDING else FeatureStatus.LOCKED_DEPENDENCY }
