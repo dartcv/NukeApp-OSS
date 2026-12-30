@@ -14,6 +14,7 @@ import io.github.nuke.oss.feature.feed.DislikeButton
 import io.github.nuke.oss.feature.profile.AuthorRow
 import io.github.nuke.oss.feature.video.BottomInfo
 import io.github.nuke.oss.feature.video.LocationGradient
+import io.github.nuke.oss.query.Query
 import io.github.nuke.oss.query.defs.FeedQueries
 import io.github.nuke.oss.query.defs.HomeQueries
 import io.github.nuke.oss.query.defs.PlayerQueries
@@ -206,6 +207,30 @@ class ScreenFeaturesTest {
         val intros = List(2) { Intro(ContextWrapper(null)) }
         for (intro in intros) for (made in Intro::class.java.declaredConstructors) scope.call(made, *arrayOfNulls<Any?>(made.parameterCount), receiver = intro)
         assertEquals(intros.size, scope.posted.size)
+    }
+
+    private class Post(@JvmField val create_time: Long, private val live: Boolean = false) { fun isLive() = live; fun getAd() = false }
+    private class Row(private val post: Post?) { fun getAweme() = post }
+    private class Place { fun mode() = 0; fun visibility(part: Any?) = 0; fun isShown(part: Any?) = false }
+
+    @Test fun theOwnLabelShowsTheTime() {
+        val visibility = method(Place::class.java, "visibility", Any::class.java)
+        val isShown = method(Place::class.java, "isShown", Any::class.java)
+        val rest = mapOf(
+            VideoQueries.Intro to Intro::class.java, PlayerQueries.Progress to method(Engine::class.java, "play", Int::class.javaPrimitiveType!!),
+            FeedQueries.VideoChanged to method(Host::class.java, "changed", Aweme::class.java), FeedQueries.PageSelected to method(Host::class.java, "page", Int::class.javaPrimitiveType!!),
+            VideoQueries.PlaceMode to method(Place::class.java, "mode"), VideoQueries.PartModel to Row::class.java,
+        )
+        val parts = listOf(Row(Post(5)), Row(Post(5, live = true)), Row(null), "another", null)
+        fun scope(query: Query, found: Any) = FakeScope(rest + (query to found)).also { it.values[BottomInfo.hostLabel] = true; it.values[BottomInfo.line] = false }.install(BottomInfo)
+        val new = scope(VideoQueries.TimeShown, isShown)
+        assertEquals(listOf<Any?>(true, false, false, false, false), parts.map { new.call(isShown, it) { false } })
+        assertEquals("what Douyin shows stays", true, new.call(isShown, null) { true })
+        assertEquals(1, new.call(method(Place::class.java, "mode")) { 0 })
+        val old = scope(VideoQueries.TimeVisibility, visibility)
+        assertEquals(listOf<Any?>(View.VISIBLE, View.GONE, View.GONE, View.GONE, View.GONE), parts.map { old.call(visibility, it) { View.GONE } })
+        new.values[BottomInfo.line] = true
+        assertEquals("the module's line says it", false, new.call(isShown, parts[0]) { false })
     }
 
     @Test fun theLineBelowAVideo() {

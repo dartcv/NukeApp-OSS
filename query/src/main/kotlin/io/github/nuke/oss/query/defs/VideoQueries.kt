@@ -109,6 +109,15 @@ object VideoQueries {
         }
     })
 
+    /** The same as a yes or no, where Douyin has only that, since 41.7.0. */
+    object TimeShown : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "com.ss.android.ugc.aweme.flux.register.leftbottom.FeedBellowDescTimeComponentRegister"
+            returnType = "boolean"
+            paramTypes(MODEL)
+        }
+    })
+
     /** Gets the settings for the place, and in those how it is shown; 1 is always. */
     object PlaceSettings : MethodQuery(version = 1, {
         matcher {
