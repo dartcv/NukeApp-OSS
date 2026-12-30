@@ -1,8 +1,14 @@
 package io.github.nuke.oss.feature.chat
 
+import android.graphics.Rect
+import android.view.MotionEvent
+import android.view.View
+import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.view.ViewGroupOverlay
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.before
 import io.github.nuke.oss.feature.common.AddedViews
 import io.github.nuke.oss.host.reflect.HostProxy
 import io.github.nuke.oss.host.reflect.Members
@@ -10,6 +16,7 @@ import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.query.defs.ChatScreenQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import java.lang.reflect.Modifier
 import java.util.UUID
@@ -22,6 +29,7 @@ import java.util.UUID
         ChatScreenQueries.NewMessage::class, ChatScreenQueries.SendStep::class,
     ],
 )
+@Optional(queries = [ChatScreenQueries.MeasureDrawnRow::class, ChatScreenQueries.TouchDrawnRow::class, ChatScreenQueries.PartOfDrawnRow::class])
 object RepeatMessage : FeatureEntry {
 
     private val COPIED = listOf("Content", "ConversationId", "ConversationType", "MsgType")
@@ -29,16 +37,42 @@ object RepeatMessage : FeatureEntry {
     override fun FeatureScope.install() {
         val send = sender()
         val added = AddedViews(this)
-        watchRows { row, message ->
-            val bubble = Bubble.of(row) ?: return@watchRows
-            val place = bubble.row ?: return@watchRows
-            val mark = place.findViewWithTag(RepeatMark.TAG) ?: RepeatMark(bubble).also {
-                it.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                added.add(it, place)
-            }
-            mark.isOwn = message.isOwn
-            mark.onTap = { post { send(message) } }
+        val drawn = drawnRows()?.takeIf { isAvailable(ChatScreenQueries.TouchDrawnRow) }
+        val overlays = RowOverlays<MarkOverlay>(this)
+        if (drawn != null) before(ChatScreenQueries.TouchDrawnRow) {
+            if ((args[0] as? MotionEvent)?.let { overlays[receiver]?.mark?.takes(it) } == true) returnEarly(true)
         }
+        watchHolders { holder, row, message ->
+            val isDrawn = drawn != null && row in drawn && row is ViewGroup
+            val mark = if (isDrawn) (overlays[row] ?: overlays.show(row, MarkOverlay(row) { drawn.bubbleOf(holder) })).mark else markIn(row, added)
+            mark?.isOwn = message.isOwn
+            mark?.onTap = { post { send(message) } }
+            if (isDrawn) layOutAgain(drawn, holder, row)
+        }
+    }
+
+    /** Null for a row without a bubble. */
+    private fun markIn(row: View, added: AddedViews): RepeatMark? {
+        val bubble = Bubble.of(row) ?: return null
+        val place = bubble.row ?: return null
+        place.findViewWithTag<RepeatMark>(RepeatMark.TAG)?.let { return it }
+        val column = bubble.column
+        val mark = RepeatMark(row.context) { Rect(column.left, column.top, column.right, column.top + bubble.view.bottom) }
+        mark.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        column.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> mark.place() }
+        added.add(mark, place)
+        return mark
+    }
+
+    private class MarkOverlay(row: ViewGroup, bubble: () -> Rect?) : RowOverlay(row) {
+        val mark = RepeatMark(row.context, bubble).apply {
+            measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            layout(0, 0, measuredWidth, measuredHeight)
+        }
+
+        override fun attach(overlay: ViewGroupOverlay) = overlay.add(mark)
+        override fun detach(overlay: ViewGroupOverlay) = overlay.remove(mark)
+        override fun place() = mark.place()
     }
 
     /** Sends a copy of a message as Douyin sends any other. */

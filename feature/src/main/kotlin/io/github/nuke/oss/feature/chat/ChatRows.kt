@@ -22,16 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
  * Main thread. [created] hears of each new row with its list, [bound] of the message that a row shows from now on; rows are
  * used again for other messages. Needs Message, Adapter, CreateRow and BindRow of [ChatScreenQueries].
  */
-internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (row: View, message: ChatMessage) -> Unit) {
-    val messages = RowMessages(ObjectSearch(queries.clazz(ChatScreenQueries.Message)))
-    val stores = Collections.synchronizedMap(WeakHashMap<Any, WeakReference<Any>>())
-    val made = queries.clazz(ChatScreenQueries.Adapter).declaredConstructors.filter { !it.isSynthetic && it.parameterCount >= 2 }
-    check(made.isNotEmpty()) { "The adapter of the chat takes no messages" }
-    after(*made.toTypedArray()) {
-        val adapter = receiver
-        val store = args[1]
-        if (outcome is Outcome.Returned && adapter != null && store != null) stores[adapter] = WeakReference(store)
-    }
+internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (row: View, message: ChatMessage) -> Unit) =
+    watchHolders(created) { _, row, message -> bound(row, message) }
+
+/** The same with what Douyin holds a row in, which [DrawnRows] asks. */
+internal fun FeatureScope.watchHolders(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (holder: Any, row: View, message: ChatMessage) -> Unit) {
+    val messageAt = askAdapter() ?: watchStores()
     after(ChatScreenQueries.CreateRow) {
         val row = (outcome as? Outcome.Returned)?.value?.let(::viewOf)
         val list = args[0]
@@ -40,10 +36,33 @@ internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { 
     after(ChatScreenQueries.BindRow) {
         if (outcome !is Outcome.Returned) return@after
         val adapter = receiver ?: return@after
-        val row = args[0]?.let(::viewOf) ?: return@after
-        val store = stores[adapter]?.get() ?: return@after
-        messages.at(store, args[1] as Int, Members.callOrNull(adapter, "getItemCount") as? Int)?.let { bound(row, ChatMessage(it)) }
+        val holder = args[0] ?: return@after
+        val row = viewOf(holder) ?: return@after
+        messageAt(adapter, args[1] as Int)?.let { bound(holder, row, ChatMessage(it)) }
     }
+}
+
+/** The adapter's own method for the message at a position; null where it has none. */
+private fun FeatureScope.askAdapter(): ((adapter: Any, position: Int) -> Any?)? {
+    val message = queries.clazz(ChatScreenQueries.Message)
+    val own = queries.clazz(ChatScreenQueries.Adapter).declaredMethods
+        .singleOrNull { it.returnType == message && it.parameterTypes.singleOrNull() == Int::class.javaPrimitiveType && !Modifier.isStatic(it.modifiers) }
+        ?.apply { isAccessible = true } ?: return null
+    return { adapter, position -> own.invoke(adapter, position) }
+}
+
+/** Remembers what each adapter is made with and looks for the message there. */
+private fun FeatureScope.watchStores(): (adapter: Any, position: Int) -> Any? {
+    val messages = RowMessages(ObjectSearch(queries.clazz(ChatScreenQueries.Message)))
+    val stores = Collections.synchronizedMap(WeakHashMap<Any, WeakReference<Any>>())
+    val made = queries.clazz(ChatScreenQueries.Adapter).declaredConstructors.filter { !it.isSynthetic && it.parameterCount >= 2 }
+    check(made.isNotEmpty()) { "The adapter of the chat neither tells its messages nor takes them" }
+    after(*made.toTypedArray()) {
+        val adapter = receiver
+        val store = args[1]
+        if (outcome is Outcome.Returned && adapter != null && store != null) stores[adapter] = WeakReference(store)
+    }
+    return { adapter, position -> stores[adapter]?.get()?.let { messages.at(it, position, Members.callOrNull(adapter, "getItemCount") as? Int) } }
 }
 
 private fun viewOf(holder: Any): View? = Members.fieldOrNull(holder, "itemView") as? View

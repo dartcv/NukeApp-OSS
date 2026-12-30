@@ -1,14 +1,17 @@
 package io.github.nuke.oss.feature.chat
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import io.github.nuke.oss.feature.common.dp
@@ -17,10 +20,11 @@ import io.github.nuke.oss.i18n.Strings
 
 /**
  * The "+1" beside a bubble, on the side with room: left of the user's own messages, right of the others. It is moved there
- * without a part in the row's layout, so that nothing of Douyin's moves.
+ * without a part in the row's layout, so that nothing of Douyin's moves. [bubble] tells where that is in the row; the mark is
+ * not seen while it is null.
  */
 @SuppressLint("ViewConstructor", "SetTextI18n") // Only made here; the text is a sign.
-internal class RepeatMark(private val bubble: Bubble) : TextView(bubble.column.context) {
+internal class RepeatMark(context: Context, private val bubble: () -> Rect?) : TextView(context) {
     var isOwn = false
         set(value) {
             if (field != value) post(::place)
@@ -28,6 +32,7 @@ internal class RepeatMark(private val bubble: Bubble) : TextView(bubble.column.c
         }
     var onTap: () -> Unit = {}
     private var tappedAt = 0L
+    private var isHeld = false
 
     init {
         tag = TAG
@@ -44,8 +49,7 @@ internal class RepeatMark(private val bubble: Bubble) : TextView(bubble.column.c
         contentDescription = Strings.get(R.string.notice_repeat_mark)
         background = RippleDrawable(ColorStateList.valueOf(grey(0x33)), shape(grey(0x24)).apply { setStroke(dp(1), grey(0x4D)) }, shape(Color.WHITE))
         setOnClickListener { tap() }
-        // A row that shows another message gets another size, and this has none before it was laid out.
-        for (view in listOf(bubble.column, this)) view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
     }
 
     private fun tap() {
@@ -58,14 +62,28 @@ internal class RepeatMark(private val bubble: Bubble) : TextView(bubble.column.c
         onTap()
     }
 
-    private fun place() {
+    /** After the row, which gets another size with another message, or this was laid out. */
+    fun place() {
         val row = parent as? View ?: return
         if (width == 0) return
-        val column = bubble.column
-        val x = if (isOwn) column.left - width - dp(6) else column.right + dp(6)
-        // Inside the row, or it could not be touched.
-        translationX = (x.coerceIn(0, maxOf(0, row.width - width)) - left).toFloat()
-        translationY = (column.top + maxOf(0, bubble.view.bottom - height) - top).toFloat()
+        val at = bubble()
+        visibility = if (at == null) INVISIBLE else VISIBLE
+        if (at == null) return
+        translationX = (beside(at.left, at.right, isOwn, width, dp(6), row.width) - left).toFloat()
+        translationY = (maxOf(at.top, at.bottom - height) - top).toFloat()
+    }
+
+    /** A touch of the row, for rows that do not pass it on; true when it is for this. */
+    fun takes(event: MotionEvent): Boolean {
+        val x = left + translationX
+        val y = top + translationY
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isHeld = visibility == VISIBLE && event.x in x..x + width && event.y in y..y + height
+        if (!isHeld) return false
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) isHeld = false
+        val own = MotionEvent.obtain(event).apply { offsetLocation(-x, -y) }
+        dispatchTouchEvent(own)
+        own.recycle()
+        return true
     }
 
     private fun shape(color: Int) = GradientDrawable().apply {
@@ -79,5 +97,9 @@ internal class RepeatMark(private val bubble: Bubble) : TextView(bubble.column.c
 
     companion object {
         const val TAG = "nuke:repeat"
+
+        /** The left side of a mark next to a bubble. It stays inside the row, or it could not be touched. */
+        fun beside(left: Int, right: Int, isOwn: Boolean, width: Int, gap: Int, room: Int): Int =
+            (if (isOwn) left - width - gap else right + gap).coerceIn(0, maxOf(0, room - width))
     }
 }

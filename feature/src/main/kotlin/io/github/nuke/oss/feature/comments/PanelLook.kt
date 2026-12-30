@@ -45,8 +45,9 @@ object PanelLook : FeatureEntry {
 
     override fun FeatureScope.install() {
         val picture = File(folder, "background")
+        // onCreateView, or what a parent's onCreateView calls under another name.
         val make = queries.clazz(CommentQueries.ListPage).declaredMethods.single {
-            it.name == "onCreateView" && !it.isSynthetic && it.parameterTypes.contentEquals(arrayOf(LayoutInflater::class.java, ViewGroup::class.java, Bundle::class.java))
+            it.returnType == View::class.java && !it.isSynthetic && it.parameterTypes.contentEquals(arrayOf(LayoutInflater::class.java, ViewGroup::class.java, Bundle::class.java))
         }
         val shown = PictureFile(picture)
         val styles = Collections.newSetFromMap(WeakHashMap<CommentStyle, Boolean>())

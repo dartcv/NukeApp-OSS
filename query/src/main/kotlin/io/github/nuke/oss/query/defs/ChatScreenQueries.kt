@@ -10,6 +10,7 @@ import io.github.nuke.oss.runtime.annotation.QueryGroup
 @QueryGroup("chat_screen")
 object ChatScreenQueries {
     private const val ADAPTER = "com.ss.android.ugc.aweme.im.business.chat.msgcell.common.CellComposeAdapter"
+    private const val DRAWN_ROW = "com.ss.android.ugc.aweme.im.flareui.host.FlareUIHostView"
     private const val MEDIA_MODEL = "com.ss.android.ugc.aweme.im.business.mediaselectpage.choose.viewmodel.MediaChooseViewModel2"
     private const val CHECK_BOX = "com.bytedance.dux.widget.DuxCheckBox"
     private const val TAB = "com.ss.android.ugc.aweme.homepage.tab.ui.bottom.BottomTab"
@@ -17,13 +18,30 @@ object ChatScreenQueries {
     object Message : HostClass(MessageQueries.MESSAGE)
     object NewMessage : HostMethod(MessageQueries.MESSAGE, "<init>()")
 
-    /** The adapter of the list of messages; its constructors take what holds the messages second. */
+    /** The adapter of the list of messages; it tells the message at a position, or its constructors take what holds them second. */
     object Adapter : HostClass(ADAPTER)
     object CreateRow : HostMethod(ADAPTER, "* onCreateViewHolder(*, int)")
     object BindRow : HostMethod(ADAPTER, "void onBindViewHolder(*, int, java.util.List)")
 
-    /** Some rows are drawn by an engine of Douyin's own in a view that ignores its padding. */
-    object MeasureDrawnRow : HostMethod("com.ss.android.ugc.aweme.im.flareui.host.FlareUIHostView", "void onMeasure(int, int)")
+    /** Some rows are drawn by an engine of Douyin's own in a view that ignores its padding and has no views for their parts. */
+    object MeasureDrawnRow : HostMethod(DRAWN_ROW, "void onMeasure(int, int)")
+    object TouchDrawnRow : HostMethod(DRAWN_ROW, "boolean dispatchTouchEvent(android.view.MotionEvent)")
+
+    /** Tells where the part with some name is in a drawn row, by its use for [BUBBLE]. */
+    object PartOfDrawnRow : MethodQuery(version = 1, {
+        matcher {
+            returnType = "android.graphics.Rect"
+            paramTypes("java.lang.String")
+            addCaller {
+                returnType = "android.graphics.Rect"
+                paramTypes("android.view.View")
+                usingEqStrings(BUBBLE)
+            }
+        }
+    })
+
+    /** Douyin's name for what a message is in. */
+    const val BUBBLE = "msg_cell_content_core_anchor"
 
     /** The step of the IM SDK that sends a message, by what it logs when there is nothing in it. */
     object SendStep : MethodQuery(version = 1, {

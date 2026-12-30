@@ -75,6 +75,15 @@ object CommentQueries {
 
     /** Which buttons a comment has in the new screen, and the list of the old one. */
     object Buttons : ClassQuery(version = 1, { matcher { usingStrings("KCmtCellInteractiveButtonsUiState") } })
+
+    /** Make those of the new screen, from a comment or from others. */
+    @DependsOn(Buttons::class)
+    object NewButtons : MethodsQuery(version = 1, count = 1..4, find = { context ->
+        matcher {
+            modifiers(Modifier.STATIC)
+            returnType = context.className(Buttons)
+        }
+    })
     object ListAdapter : ClassQuery(version = 1, { matcher { usingEqStrings("showFooter: false", "showFooter: true") } })
 
     /** Makes the menu of a comment, and the view that this menu and that of a video have. */
@@ -178,6 +187,14 @@ object CommentQueries {
 
     /** Hears that the panel opened or closed. */
     object PanelChanged : HostMethod("com.ss.android.ugc.aweme.feed.quick.presenter.FeedCommentPresenter", "void onCommentDialogEvent(*)")
+
+    /** Whether it is open, in what this hears: the main page keeps it. Another number there tells the Activity. */
+    object PanelState : FieldQuery(version = 1, {
+        matcher {
+            type = "int"
+            addReadMethod { declaredClass = "com.ss.android.ugc.aweme.main.MainPageFragment"; name = "onCommentDialogEvent" }
+        }
+    })
 
     /** Sends what its first argument says; the server's answer has the comment then. */
     object Send : MethodQuery(version = 1, {

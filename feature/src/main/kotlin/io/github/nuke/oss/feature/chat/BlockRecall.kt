@@ -1,14 +1,17 @@
 package io.github.nuke.oss.feature.chat
 
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.after
 import io.github.nuke.oss.feature.api.before
-import io.github.nuke.oss.feature.common.onCloseUi
 import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.host.storage.AtomicFile
+import io.github.nuke.oss.i18n.R
+import io.github.nuke.oss.i18n.Strings
 import io.github.nuke.oss.query.SingleMethodQuery
 import io.github.nuke.oss.query.defs.ChatScreenQueries
 import io.github.nuke.oss.query.defs.RecallQueries
@@ -107,20 +110,25 @@ object BlockRecall : FeatureEntry {
     private fun FeatureScope.showNotices(kept: MessageIds): () -> Unit {
         val drawn = if (isAvailable(ChatScreenQueries.MeasureDrawnRow)) queries.method(ChatScreenQueries.MeasureDrawnRow).declaringClass else null
         val rows = WeakHashMap<View, ChatMessage>()
-        val notices = WeakHashMap<View, RecallNotice>()
+        val notices = RowOverlays<RowLine>(this)
         fun update(row: View) {
             val message = rows[row] ?: return
             val isKept = !message.isOwn && message in kept
-            if (isKept == row in notices) return
-            if (isKept) RecallNotice.show(row as? ViewGroup ?: return, isDrawn = drawn?.isInstance(row) == true)?.let { notices[row] = it }
-            else notices.remove(row)?.remove()
+            if (isKept == (notices[row] != null)) return
+            if (!isKept) return notices.remove(row)
+            val isDrawn = drawn?.isInstance(row) == true
+            // In a row of another kind the line would lie over something.
+            if (row !is ViewGroup || !isDrawn && row !is FrameLayout) return
+            notices.show(row, RowLine(row, isDrawn, Strings.get(R.string.notice_recall_kept))).label.apply {
+                gravity = Gravity.CENTER
+                setTextColor(0xFF888888.toInt())
+            }
         }
         watchRows { row, message ->
             rows[row] = message
             update(row)
         }
         if (drawn != null) after(ChatScreenQueries.MeasureDrawnRow) { if (outcome is Outcome.Returned) notices[receiver]?.extend() }
-        onCloseUi { notices.values.forEach(RecallNotice::remove) }
         return { rows.keys.toList().forEach(::update) }
     }
 

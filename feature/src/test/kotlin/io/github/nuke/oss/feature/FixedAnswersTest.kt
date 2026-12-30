@@ -23,6 +23,7 @@ import io.github.nuke.oss.query.defs.VideoQueries
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Method
 
@@ -62,7 +63,6 @@ class FixedAnswersTest {
         for (known in listOf(ProfileQueries.RecordVisit, ProfileQueries.RecordVisitByLog)) assertEquals(null, answer(HideProfileVisits, known, "any"))
         assertEquals(null, answer(HideTyping, ChatQueries.SendTyping, "nothing"))
         assertEquals(1000, answer(LiftForwardLimit, ChatQueries.ForwardLimit, "number"))
-        assertEquals(true, answer(AllowAnyForward, ChatQueries.CanForward, "yesNo", multiple = true))
         assertEquals(null, answer(DisableUpdateChecks, AppQueries.CheckUpdate, "any"))
     }
 
@@ -95,10 +95,34 @@ class FixedAnswersTest {
         assertThrows(IllegalStateException::class.java) { FakeScope(mapOf(FeedQueries.VideoGone to listOf(made))).install(KeepUnavailable) }
     }
 
+    @Test fun handlersWithoutConstructorsGoByTheirFields() {
+        assertFalse(KeepUnavailable.isPlain(Made::class.java))
+        assertTrue("no constructor and no field", KeepUnavailable.isPlain(Runnable::class.java))
+    }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    private class Action(private val kind: String) {
+        fun name() = kind
+        fun isOffered(message: Any?) = false
+        fun isReady() = false
+    }
+
+    @Test fun onlyForwardingIsOfferedForEveryMessage() {
+        val name = method("name", Action::class.java)
+        val offered = method("isOffered", Action::class.java)
+        val ready = method("isReady", Action::class.java)
+        for (checks in listOf(listOf(offered), listOf(offered, ready))) {
+            val scope = FakeScope(mapOf(ChatQueries.ForwardName to name, ChatQueries.CanForward to checks)).install(AllowAnyForward)
+            fun shown(kind: String, own: Boolean) = scope.call(offered, "message", receiver = Action(kind)) { own }
+            assertEquals(listOf<Any?>(true, true), listOf(shown("forward", false), shown("forward", true)))
+            assertEquals("another action of the same class", listOf<Any?>(false, true), listOf(shown("quote", false), shown("quote", true)))
+            assertEquals("another question", false, scope.call(ready, receiver = Action("forward")) { false })
+        }
+    }
+
     @Test fun severalChecksOfTheForwardActionAreRefused() {
         assertThrows(IllegalStateException::class.java) {
-            FakeScope(mapOf(ChatQueries.CanForward to listOf(method("yesNo"), method("scan")))).install(AllowAnyForward)
+            FakeScope(mapOf(ChatQueries.ForwardName to method("any"), ChatQueries.CanForward to listOf(method("yesNo"), method("scan")))).install(AllowAnyForward)
         }
-        assertFalse(KeepUnavailable.isPlain(Made::class.java))
     }
 }

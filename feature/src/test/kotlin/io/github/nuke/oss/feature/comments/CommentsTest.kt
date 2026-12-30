@@ -1,6 +1,10 @@
 package io.github.nuke.oss.feature.comments
 
 import android.app.Activity
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import io.github.nuke.oss.capability.client.CapError
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.ErrorCode
@@ -122,6 +126,27 @@ class CommentsTest {
         assertThrows("neither screen", IllegalStateException::class.java) { FakeScope().install(HideButtons) }
     }
 
+    /** Its fields stand in another order than its values. */
+    private class Listed(@JvmField var f: Boolean = true, @JvmField var h: Boolean = true, @JvmField var count: Int = 1, @JvmField var b: Boolean = true) {
+        @JvmField var a = true; @JvmField var i = true; @JvmField var g = true; @JvmField var d = true; @JvmField var c = true
+        fun getObjects(): Array<Any?> = arrayOf("KCmtCellInteractiveButtonsUiState", count, a, b, c, d, f, g, h, i)
+        companion object { @JvmStatic fun make(comment: Any?): Listed? = null }
+    }
+
+    @Test fun buttonsWithoutAConstructor() {
+        val make = Listed::class.java.getDeclaredMethod("make", Any::class.java)
+        val scope = FakeScope(mapOf(CommentQueries.Buttons to Listed::class.java, CommentQueries.NewButtons to listOf(make))).install(HideButtons)
+        fun shown(made: Listed = Listed()) = (scope.call(make, null) { made } as Listed).getObjects().drop(2)
+        assertEquals(List(8) { true }, shown())
+        scope.values[HideButtons.like] = true
+        assertEquals(List(8) { it != 4 }, shown())
+        scope.values[HideButtons.dislike] = true
+        assertEquals(List(8) { it != 4 && it != 6 }, shown())
+        assertEquals("what Douyin hides stays so", List(8) { it != 4 && it != 6 && it != 0 }, shown(Listed().apply { a = false }))
+        assertNull(scope.call(make, null) { null })
+        assertThrows("nothing makes them", IllegalStateException::class.java) { FakeScope(mapOf(CommentQueries.Buttons to Listed::class.java)).install(HideButtons) }
+    }
+
     private class Tab(private val type: Int) { fun getPageType() = type }
 
     @Test fun tabsGoByTheirNumbers() {
@@ -158,13 +183,33 @@ class CommentsTest {
         }
     }
 
+    private class ListScreen {
+        fun make(inflater: LayoutInflater?, parent: ViewGroup?, state: Bundle?): View? = null
+        fun change(view: View?, state: Bundle?) = Unit
+        fun name(inflater: LayoutInflater?, parent: ViewGroup?, state: Bundle?): String? = null
+    }
+    private class NoScreen
+
+    @Test fun thePageIsMadeUnderAnyName() {
+        val scope = FakeScope(mapOf(CommentQueries.ListPage to ListScreen::class.java)).install(PanelLook)
+        assertNull("no page, nothing to paint", scope.call(ListScreen::class.java.getDeclaredMethod("make", LayoutInflater::class.java, ViewGroup::class.java, Bundle::class.java), null, null, null) { null })
+        assertThrows(NoSuchElementException::class.java) { FakeScope(mapOf(CommentQueries.ListPage to NoScreen::class.java)).install(PanelLook) }
+    }
+
     private class Engine { val calls = ArrayList<String>(); fun play() = Unit.also { calls += "play" }; fun play(at: Int) = Unit; fun pause() = Unit.also { calls += "pause" } }
 
     @Test fun theVideoWaitsForTheComments() {
         val play = Engine::class.java.getDeclaredMethod("play")
         val pause = Engine::class.java.getDeclaredMethod("pause")
         val panel = method("panel")
-        val scope = FakeScope(mapOf(PlayerQueries.Engine to pause, CommentQueries.PanelChanged to panel)).install(PauseVideo)
+        val known = mapOf(PlayerQueries.Engine to pause, CommentQueries.PanelChanged to panel)
+        val state = Dialog::class.java.getDeclaredField("state")
+        FakeScope(known + (CommentQueries.PanelState to state)).install(PauseVideo)
+        assertThrows("a number of something else", IllegalStateException::class.java) {
+            FakeScope(known + (CommentQueries.PanelState to Flags::class.java.getDeclaredField("e"))).install(PauseVideo)
+        }
+        // An older Douyin: the number is the only final one.
+        val scope = FakeScope(known).install(PauseVideo)
         val engine = Engine()
         // What the feature calls does not go through its own Hooks here.
         fun panel(state: Int): List<String> {
