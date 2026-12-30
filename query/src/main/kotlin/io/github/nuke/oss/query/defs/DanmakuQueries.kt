@@ -18,7 +18,7 @@ object DanmakuQueries {
     })
 
     /** One danmaku, and what a tap on it does; that gets the danmaku itself, or since Douyin 40.7.0 something that has it. */
-    object Danmaku : ClassQuery(version = 1, { matcher { usingStrings("DanmakuStruct(danmakuId=") } })
+    object Danmaku : ClassQuery(version = 2, { matcher { addMethod { printsAs("DanmakuStruct", "DanmakuStruct(danmakuId=") } } })
     object TapDanmaku : MethodQuery(version = 1, {
         matcher { usingEqStrings("danmaku_inter_impression", "喜欢", "删除") } // i18n-ignore: the host's own text
     })

@@ -38,6 +38,22 @@ class DanmakuTest {
         assertNull(MoreInfo.userOf("DanmakuStruct(danmakuId=3, otheruserId=12)"))
     }
 
+    private class Description(private val names: List<String>) { fun getElementsCount() = names.size; fun getElementName(index: Int) = names[index] }
+    private class Serializer(private val names: List<String>) { fun getDescriptor() = Description(names) }
+    private class Danmaku(private vararg val values: Any?) {
+        fun getObjects(): Array<Any?> = arrayOf("DanmakuStruct", *values)
+        override fun toString() = "DanmakuStruct:" + values.joinToString(",")
+        companion object { fun serializer() = Serializer(listOf("danmaku_id", "user_id", "text")) }
+    }
+
+    @Test fun valuesGetTheirNamesBack() {
+        val text = MoreInfo.textOf(Danmaku("3", "12", "user_id=5"))
+        assertEquals("DanmakuStruct(danmaku_id=3, user_id=12, text=user_id=5)", text)
+        assertEquals("12", MoreInfo.userOf(text))
+        assertEquals("names that do not fit are worse than none", "DanmakuStruct:3,12", MoreInfo.textOf(Danmaku("3", "12")))
+        assertEquals("older versions print them", "DDanmakuConfig(alpha=1, textColor=2)", MoreInfo.textOf(Style(1, 2, 3)))
+    }
+
     private open class Style(private val a: Int, private val b: Int, private val c: Int) { override fun toString() = "DDanmakuConfig(alpha=$a, textColor=$b)"; fun numbers() = listOf(a, c) }
     private class Child : Style(1, 2, 3)
 
