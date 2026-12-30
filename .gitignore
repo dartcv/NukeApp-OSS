@@ -13,3 +13,4 @@ ui/web/src/i18n/keys.gen.ts
 native/*/target/
 mapping/
 artifacts/
+docs/superpowers/
