@@ -1,6 +1,10 @@
 package io.github.nuke.oss.feature.comments
 
 import android.app.Activity
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import io.github.nuke.oss.capability.client.CapError
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.ErrorCode
@@ -177,6 +181,19 @@ class CommentsTest {
         } finally {
             TimeZone.setDefault(zone)
         }
+    }
+
+    private class ListScreen {
+        fun make(inflater: LayoutInflater?, parent: ViewGroup?, state: Bundle?): View? = null
+        fun change(view: View?, state: Bundle?) = Unit
+        fun name(inflater: LayoutInflater?, parent: ViewGroup?, state: Bundle?): String? = null
+    }
+    private class NoScreen
+
+    @Test fun thePageIsMadeUnderAnyName() {
+        val scope = FakeScope(mapOf(CommentQueries.ListPage to ListScreen::class.java)).install(PanelLook)
+        assertNull("no page, nothing to paint", scope.call(ListScreen::class.java.getDeclaredMethod("make", LayoutInflater::class.java, ViewGroup::class.java, Bundle::class.java), null, null, null) { null })
+        assertThrows(NoSuchElementException::class.java) { FakeScope(mapOf(CommentQueries.ListPage to NoScreen::class.java)).install(PanelLook) }
     }
 
     private class Engine { val calls = ArrayList<String>(); fun play() = Unit.also { calls += "play" }; fun play(at: Int) = Unit; fun pause() = Unit.also { calls += "pause" } }
