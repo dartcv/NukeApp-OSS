@@ -1,5 +1,7 @@
 package io.github.nuke.oss.feature.common
 
+import io.github.nuke.oss.feature.api.DetailRow
+import io.github.nuke.oss.feature.api.DetailSection
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Base64
@@ -131,13 +133,8 @@ class MediaTest {
         assertThrows(IllegalArgumentException::class.java) { writer.add(IntArray(3), 2, 2, 100) }
     }
 
-    @Test fun theSearchKeepsWholeSections() {
-        val sections = listOf(DetailSection("Author", listOf(DetailRow("Name", "Ann"), DetailRow("UID", "17"))), DetailSection("Music", listOf(DetailRow("Title", "Song"), DetailRow("Artist", "Anna"))))
-        assertEquals(sections, sections.search(" "))
-        assertEquals(listOf(sections[0]), sections.search("AUTHOR"))
-        assertEquals(listOf("Author" to "Ann", "Music" to "Anna"), sections.search("ann").map { it.title to it.rows.single().value })
-        assertEquals(listOf("UID"), sections.search("uid").single().rows.map { it.label })
-        assertEquals(emptyList<DetailSection>(), sections.search("x"))
-        assertEquals("[Author]\nName: Ann\nUID: 17\n\n[Music]\nTitle: Song\nArtist: Anna", sections.asText())
+    @Test fun detailsAsText() {
+        val sections = listOf(DetailSection("Author", listOf(DetailRow("Name", "Ann"), DetailRow("UID", "17"))), DetailSection("Music", listOf(DetailRow("Title", "Song"))))
+        assertEquals("[Author]\nName: Ann\nUID: 17\n\n[Music]\nTitle: Song", sections.asText())
     }
 }

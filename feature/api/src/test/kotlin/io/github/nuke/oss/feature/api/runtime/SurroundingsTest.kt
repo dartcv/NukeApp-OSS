@@ -1,9 +1,12 @@
 package io.github.nuke.oss.feature.api.runtime
 
 import android.app.Activity
+import io.github.nuke.oss.feature.api.DialogButton
+import io.github.nuke.oss.feature.api.DialogContent
 import io.github.nuke.oss.feature.api.FeatureDescriptor
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.host.ui.Screen
 import io.github.nuke.oss.query.QueryStore
 import io.github.nuke.oss.runtime.annotation.Category
@@ -24,12 +27,15 @@ class SurroundingsTest {
     private val listeners = ArrayList<(Activity, Boolean) -> Unit>()
     private val failures = ArrayList<Pair<String, FailurePhase>>()
     private val events = ArrayList<String>()
+    private var front: Activity? = null
+    private lateinit var answer: () -> Unit
+    private lateinit var gone: () -> Unit
     private var enabled = true
     private var isRunAtOnce = false
 
     private val surroundings = object : Surroundings {
         override val screen = object : Screen {
-            override val activity: Activity? = null
+            override val activity: Activity? get() = front
             override fun toast(text: String) = Unit.also { toasts += text }
             override fun post(delayMs: Long, action: () -> Unit): () -> Unit {
                 val task = delayMs to action
@@ -42,6 +48,13 @@ class SurroundingsTest {
             }
         }
         override fun folder(id: String) = File("/features/$id")
+        override fun dialog(activity: Activity, content: DialogContent, run: (() -> Unit) -> Unit, onGone: () -> Unit) = object : OpenDialog {
+            override fun setText(text: String) = Unit
+            override fun close() = Unit.also { events += "closed" }
+        }.also {
+            answer = { run { content.answer(0, emptyList()) } }
+            gone = onGone
+        }
         override fun background(action: () -> Unit) = Unit.also { work += action }
     }
 
@@ -123,6 +136,27 @@ class SurroundingsTest {
     @Test fun everyFeatureHasItsOwnFolder() = assertEquals(File("/features/a.x"), scope.folder)
 
     @Test fun aDialogNeedsAnActivity() {
-        assertEquals(null, scope.ui.show<android.app.Dialog> { error("not reached") })
+        assertEquals(null, scope.ui.dialog { error("not reached") })
+    }
+
+    private fun open() = scope.ui.dialog { DialogContent("x", buttons = listOf(DialogButton("y") { error("a") })) }
+
+    @Test fun aDialogClosesWithItsFeature() {
+        front = Activity()
+        assertTrue(open() != null)
+        close()
+        runPosted()
+        assertEquals(listOf("closed"), events)
+    }
+
+    @Test fun aDialogThatIsGoneIsNotClosedAgainAndItsFailuresStayInside() {
+        front = Activity()
+        open()
+        answer()
+        gone()
+        assertEquals(listOf("a.x" to FailurePhase.EVENT_DELIVERY), failures)
+        close()
+        runPosted()
+        assertTrue(events.isEmpty())
     }
 }

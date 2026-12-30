@@ -1,5 +1,5 @@
 import { type Bridge, BridgeFailure, endpoint } from "./bridge/client";
-import type { Account, AppStatus, Capability, DeviceReport, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, ImAnswer, ImRequest, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Template, Theme, TokenSpec } from "./bridge/protocol";
+import type { Account, AppStatus, Capability, DeviceReport, DialogContent, Diagnostics, Endpoints, Feature, FeatureOption, Food, HistoryEntry, ImAnswer, ImRequest, InitResult, Insets, Json, Language, McpSettings, McpState, ModuleInfo, PeerEntry, Queries, Settings, Template, Theme, TokenSpec } from "./bridge/protocol";
 import type { StringKey } from "./i18n/keys.gen";
 
 export interface Notice { kind: "info" | "error"; key: StringKey; detail?: string }
@@ -7,7 +7,9 @@ export interface Notice { kind: "info" | "error"; key: StringKey; detail?: strin
 export interface AppState {
   phase: "loading" | "ready" | "failed";
   error: string;
-  mode: "host" | "standalone";
+  mode: InitResult["mode"];
+  /** The page is this dialog and nothing else. */
+  dialog: DialogContent | null;
   info: ModuleInfo;
   strings: Record<string, string>;
   theme: Theme;
@@ -56,7 +58,7 @@ function coalesced(action: () => Promise<void>): () => void {
 /** The page's state. Changes to a feature show at once, run one after another and end with what is stored. */
 export class Store {
   private state: AppState = {
-    phase: "loading", error: "", mode: "host", info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
+    phase: "loading", error: "", mode: "host", dialog: null, info: { version: "", buildId: "", buildType: "" }, strings: {}, theme: "light",
     insets: {}, features: null, diagnostics: null, settings: null, background: null, queries: null, capabilities: null, mcp: null, account: null, app: null, notice: null, leaving: false, sending: false,
   };
   private readonly subscribers = new Set<() => void>();
@@ -85,12 +87,14 @@ export class Store {
     this.bridge.on("ui.back", () => this.back());
     this.bridge.on("ui.themeChanged", (p) => this.set({ theme: (p as { theme: Theme }).theme }));
     this.bridge.on("ui.insetsChanged", (p) => this.set({ insets: p as Insets }));
+    this.bridge.on("ui.dialogText", (p) => this.state.dialog && this.set({ dialog: { ...this.state.dialog, text: (p as { text: string }).text } }));
     this.bridge.on("i18n.changed", () => void this.attempt(() => this.loadInit()));
     this.bridge.on("config.changed", () => void this.attempt(async () => {
       await Promise.all([this.state.mode === "host" && this.loadFeatures(), this.loadSettings()]);
     }));
     this.bridge.on("status.changed", coalesced(() => this.attempt(() => this.loadApp())));
     this.bridge.on("queries.changed", coalesced(() => this.attempt(async () => {
+      if (this.state.dialog) return;
       await this.loadQueries();
       // Features follow the results only once the scan has ended.
       if (this.state.queries?.scan.state !== "RUNNING") {
@@ -106,7 +110,8 @@ export class Store {
     if (this.state.mode === "host") {
       await this.reload();
       this.waiting = this.waitingNow();
-    } else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
+    } else if (this.state.dialog) await this.attempt(() => this.loadSettings());
+    else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
     this.set({ phase: "ready" });
   }
 
@@ -134,8 +139,8 @@ export class Store {
   };
 
   private async loadInit() {
-    const { mode, info, strings, theme, insets } = await this.bridge.call("ui.init", {});
-    this.set({ mode, info, strings, theme, insets });
+    const { mode, info, strings, theme, insets, dialog = null } = await this.bridge.call("ui.init", {});
+    this.set({ mode, info, strings, theme, insets, dialog });
   }
 
   private async loadApp() {
@@ -180,7 +185,7 @@ export class Store {
   private async loadSettings() {
     const settings = await endpoint(this.bridge, "module.settings.get", {});
     this.set({ settings });
-    if (!settings.hasBackground) this.set({ background: null });
+    if (!settings.hasBackground || this.state.dialog) this.set({ background: null });
     else if (this.state.background === null) this.set({ background: (await endpoint(this.bridge, "module.background.get", {})).data });
   }
 
@@ -390,6 +395,16 @@ export class Store {
       done = true;
       this.notify("web_clear_data_done");
       await this.reload();
+    });
+    return done;
+  }
+
+  /** Tells the feature behind the dialog; false when that failed, and the dialog stays. */
+  async answer(button: number | null, chosen: number[]): Promise<boolean> {
+    let done = false;
+    await this.attempt(async () => {
+      await this.bridge.call("ui.answer", { button, chosen });
+      done = true;
     });
     return done;
   }

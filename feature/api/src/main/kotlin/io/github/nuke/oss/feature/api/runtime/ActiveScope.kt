@@ -1,7 +1,6 @@
 package io.github.nuke.oss.feature.api.runtime
 
 import android.app.Activity
-import android.app.Dialog
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.Event
 import io.github.nuke.oss.capability.client.Call
@@ -9,11 +8,13 @@ import io.github.nuke.oss.capability.client.CallOptions
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.CapabilityClient
 import io.github.nuke.oss.capability.client.EventSubscription
+import io.github.nuke.oss.feature.api.DialogContent
 import io.github.nuke.oss.feature.api.FeatureConfig
 import io.github.nuke.oss.feature.api.FeatureDescriptor
 import io.github.nuke.oss.feature.api.FeatureEvents
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.FeatureUi
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.host.ui.Screen
@@ -122,18 +123,12 @@ internal class ActiveScope(
             if (!isClosed) screen.toast(text)
         }
 
-        override fun <D : Dialog> show(onDismiss: () -> Unit, create: (Activity) -> D): D? {
+        override fun dialog(create: () -> DialogContent): OpenDialog? {
             val activity = activity ?: return null
-            val dialog = create(activity)
-            // A dialog of an Activity that is gone cannot be dismissed any more.
-            val dismiss: () -> Unit = { surroundings.screen.post(0) { if (!activity.isDestroyed) dialog.dismiss() } }
-            dialog.setOnDismissListener {
-                synchronized(lock) { closeActions -= dismiss }
-                contained(onDismiss)
-            }
-            onClose(dismiss)
-            dialog.show()
-            return dialog
+            var dialog: OpenDialog? = null
+            val close: () -> Unit = { screen.post(0) { dialog?.close() } }
+            onClose(close)
+            return surroundings.dialog(activity, create(), ::contained) { synchronized(lock) { closeActions -= close } }.also { dialog = it }
         }
 
         override fun onActivity(change: (Activity, Boolean) -> Unit) {

@@ -26,7 +26,7 @@ class SettingsEntry : FeatureEntry {
     override fun FeatureScope.install() {
         val pictures = PicturePicker(FilePicker(hooks, File(folder, "picked"), ::background))
         val launcher = SettingsLauncher(::failed) { activity, onClosed ->
-            SettingsDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, pictures, onClosed).also { it.show() }
+            PageDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, pictures, question = null, onClosed).also { it.show() }
         }
         UiEnvironment.current?.open = launcher::openOn
         val row = RowOnPage(launcher::openOn)

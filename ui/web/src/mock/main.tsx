@@ -1,11 +1,11 @@
 import strings from "virtual:strings";
 import { mount } from "../App";
 import { BridgeFailure, type Bridge } from "../bridge/client";
-import type { AppStatus, Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
+import type { AppStatus, DialogContent, Diagnostics, Endpoints, Feature, FeatureOption, Json, LockReason, McpState, Queries, Settings } from "../bridge/protocol";
 
 // A simulated module for `npm run dev`. Query parameters: theme=dark, lang=en, empty, fail, damaged, standalone, app=<state>, welcome, dev, alert, caution, and
 // open=<text>|<text>…, which clicks the topmost button with each text in turn, or fills the field <label>=<value>; accent=rrggbb, and picture with blur, dim, card
-// and cardblur for the look.
+// and cardblur for the look; dialog=ask, items, many or details for a dialog over Douyin.
 const query = new URLSearchParams(location.search);
 const listeners = new Map<string, (params: unknown) => void>();
 const notify = (method: string, params: unknown = {}) => setTimeout(() => listeners.get(method)?.(params));
@@ -174,18 +174,35 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "app.open_host": () => { throw new BridgeFailure("NOT_FOUND", "The host is not installed"); },
 };
 
+const plain = { text: "", items: [], limit: 0, sections: [], note: "" };
+const cancel = { text: "Cancel", main: false };
+const dialogs: Record<string, DialogContent> = {
+  ask: { ...plain, title: "Confirm", text: "Like this post?", buttons: [cancel, { text: "Like", main: true }] },
+  items: { ...plain, title: "Result", items: ["Rock", "Scissors", "Paper", "Random"], buttons: [cancel] },
+  many: { ...plain, title: "Forward to", text: "Choose at most 2", items: ["Alice", "Bob", "Family", ...Array.from({ length: 12 }, (_, i) => `Friend ${i}`)], limit: 2, buttons: [cancel, { text: "Forward", main: true }] },
+  details: { ...plain, title: "Post details", note: "3 more pictures", buttons: [cancel, { text: "Save", main: false }, { text: "Copy all", main: true }], sections: [
+    { title: "Author", rows: [["Name", "Nuke"], ["Handle", "nuke_oss"]] }, { title: "Links", rows: [["Video", `https://example.com/${"abcdef0123456789/".repeat(20)}`], ["Cover", "https://example.com/cover.jpg"]] },
+  ] },
+};
+const dialog = dialogs[query.get("dialog") ?? ""];
+if (dialog) {
+  document.documentElement.toggleAttribute("data-dialog", true);
+  document.documentElement.style.background = `linear-gradient(rgb(0 0 0 / .6), rgb(0 0 0 / .6)), url("${picture}") center / cover`;
+}
+
 const bridge = {
   async call(method: string, params: { id: keyof Endpoints; input: never }) {
     await new Promise((done) => setTimeout(done, 60));
     if (query.has("fail")) throw new BridgeFailure("TIMEOUT", "No answer to ui.init");
     if (method === "ui.init") {
       return {
-        mode: query.has("standalone") ? "standalone" : "host", language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
+        mode: dialog ? "dialog" : query.has("standalone") ? "standalone" : "host", dialog, language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
         theme: query.get("theme") ?? "light", insets: { top: 24, bottom: 16 },
         info: { version: "0.1.0", buildId: "0.1.0+1-2cab10d", buildType: "mock", loader: "ZYGISK", framework: "Zygisk/LSPlant", frameworkApi: 0, hostVersion: "39.8.0",
           zygiskRecord: "pre_ok\nartifacts_written\nclassloader_ok\nnatives_registered\nbootstrap_returned" },
       };
     }
+    if (method === "ui.answer" || method === "ui.close") console.info(method, JSON.stringify(params));
     if (method === "ui.pickPicture") notify("ui.picturePicked", { data: picture });
     return method === "cap.call" ? endpoints[params.id](params.input) : null;
   },

@@ -33,7 +33,7 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
 
 /**
- * The WebView with the settings page and its bridge (docs/10 sections 7 and 8), shown by [SettingsDialog] inside the
+ * The WebView with the settings page and its bridge (docs/10 sections 7 and 8), shown by [PageDialog] inside the
  * host and by the module's own Activity. Main thread only; the owner calls [close] and must handle [onClose].
  */
 @SuppressLint("SetJavaScriptEnabled")
@@ -51,6 +51,8 @@ class SettingsPage(
     private val pictures: PicturePicker?,
     /** Starts the host again; null where there is none. */
     private val restart: ((Activity) -> Unit)?,
+    /** What the page shows in place of the settings, over a window that is seen through. */
+    private val question: Question?,
     /** The page, or its failure, asks to be closed. */
     private val onClose: () -> Unit,
 ) : AutoCloseable {
@@ -70,6 +72,7 @@ class SettingsPage(
     private var released = false
 
     val view: View get() = web
+    val isReady: Boolean get() = pageReady
 
     init {
         web.settings.apply {
@@ -85,8 +88,13 @@ class SettingsPage(
         web.addJavascriptInterface(PageBridge(session), BRIDGE_NAME)
         web.setOnApplyWindowInsetsListener { _, i -> i.also(::updateInsets) }
         layOutEdgeToEdge(window)
-        web.loadDataWithBaseURL(BASE_URL, html, "text/html", "utf-8", null)
+        if (question != null) web.setBackgroundColor(Color.TRANSPARENT)
+        // The style has to know before the page is first drawn.
+        val document = if (question == null) html else html.replaceFirst("<html", "<html data-dialog")
+        web.loadDataWithBaseURL(BASE_URL, document, "text/html", "utf-8", null)
     }
+
+    fun textChanged() = session.notify("ui.dialogText", JSONObject().put("text", question?.text))
 
     fun back() {
         if (pageReady) session.notify("ui.back") else onClose()
@@ -112,8 +120,15 @@ class SettingsPage(
     private val theme: String get() = if (isDark) "dark" else "light"
 
     private fun layOutEdgeToEdge(window: Window) {
-        // The page's own --background, so that it does not flash when it appears.
-        window.setBackgroundDrawable(ColorDrawable(if (isDark) Color.rgb(10, 10, 10) else Color.rgb(244, 244, 246)))
+        if (question != null) {
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            // At once, so that a tap is seen to work while the page still starts.
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(DIM)
+        } else {
+            // The page's own --background, so that it does not flash when it appears.
+            window.setBackgroundDrawable(ColorDrawable(if (isDark) Color.rgb(10, 10, 10) else Color.rgb(244, 244, 246)))
+        }
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         @Suppress("DEPRECATION") // Ignored from API 35 on, where the bars are transparent anyway.
@@ -137,6 +152,8 @@ class SettingsPage(
     }
 
     private fun styleBars(window: Window) {
+        // What is dimmed is dark.
+        val isDark = isDark || question != null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.decorView.windowInsetsController?.setSystemBarsAppearance(if (isDark) 0 else light, light)
@@ -189,9 +206,12 @@ class SettingsPage(
 
         override fun restart() = activity.runOnUiThread { if (!released) restart?.invoke(activity) }
 
+        override fun answer(button: Int?, chosen: List<Int>) = activity.runOnUiThread { if (!released) question?.answer(button, chosen) }
+
         override fun environment(): JSONObject {
             pageReady = true
-            return JSONObject().put("mode", mode).put("theme", theme).put("insets", insets)
+            val environment = JSONObject().put("mode", mode).put("theme", theme).put("insets", insets)
+            return if (question == null) environment else environment.put("mode", "dialog").put("dialog", question.toJson())
         }
     }
 
@@ -213,6 +233,7 @@ class SettingsPage(
         /** Without this override a crashed renderer takes the host down. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             Log.w("settings_renderer_gone crashed=${detail.didCrash()}")
+            question?.drop()
             onClose()
             return true
         }
@@ -222,6 +243,9 @@ class SettingsPage(
         private const val PAGE = "webui/index.html"
         private const val BASE_URL = "https://nuke.invalid/"
         private const val BRIDGE_NAME = "NukeBridge"
+
+        /** As the page dims itself below its own dialogs. */
+        private const val DIM = .6f
 
         /** loadDataWithBaseURL loads the page itself through a data: URL, which is intercepted like any request. */
         fun isLocal(scheme: String?): Boolean = scheme == "data"

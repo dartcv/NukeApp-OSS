@@ -17,6 +17,7 @@ class BridgeSessionTest {
     private val toasts = mutableListOf<String>()
     private val haptics = mutableListOf<Boolean>()
     private val sides = mutableListOf<Int>()
+    private val answers = mutableListOf<Pair<Int?, List<Int>>>()
 
     private val backend = object : BridgeBackend {
         override fun init() = JSONObject().put("language", "zh-Hant")
@@ -33,6 +34,7 @@ class BridgeSessionTest {
         override fun toast(key: String) { toasts += key }
         override fun pickPicture(side: Int) { sides += side }
         override fun restart() { restarts++ }
+        override fun answer(button: Int?, chosen: List<Int>) { answers += button to chosen }
         override fun environment() = JSONObject().put("theme", "dark")
     }
     private val session = BridgeSession(backend, { it.run() }, { it.run() }, { scripts += it }, host)
@@ -52,6 +54,16 @@ class BridgeSessionTest {
         assertEquals(7, r.getInt("id"))
         assertEquals("zh-Hant", r.getJSONObject("result").getString("language"))
         assertEquals("dark", r.getJSONObject("result").getString("theme"))
+    }
+
+    @Test fun theAnswerToADialogReachesTheHost() {
+        request("ui.answer", """{"button":1,"chosen":[2,0]}""")
+        request("ui.answer", """{"button":null,"chosen":[3]}""")
+        assertEquals(listOf(1 to listOf(2, 0), null to listOf(3)), answers)
+        scripts.clear()
+        request("ui.answer", """{"button":1,"chosen":["x"]}""")
+        assertTrue(reply().has("error"))
+        assertEquals(2, answers.size)
     }
 
     @Test fun capListAndCallReturnResults() {

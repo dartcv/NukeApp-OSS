@@ -5,11 +5,12 @@ import android.app.Dialog
 import android.os.Bundle
 import android.view.ViewGroup
 
-/** Shows the settings page over a host Activity (docs/10 section 2). Main thread only. */
-internal class SettingsDialog(
+/** Shows the page over a host Activity: the settings (docs/10 section 2), or a dialog when there is a [question] (section 11). Main thread only. */
+internal class PageDialog(
     private val activity: Activity,
     private val environment: UiEnvironment,
-    private val pictures: PicturePicker,
+    private val pictures: PicturePicker?,
+    private val question: Question?,
     private val onClosed: () -> Unit,
 ) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar), AutoCloseable {
     private var page: SettingsPage? = null
@@ -18,9 +19,15 @@ internal class SettingsDialog(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val assets = checkNotNull(environment.resources()) { "Module resources are unavailable" }.assets
-        val created = SettingsPage(activity, environment.backend, assets, environment.night, environment.debuggable, "host", window!!, pictures, environment.restart, ::dismiss)
+        val created = SettingsPage(activity, environment.backend, assets, environment.night, environment.debuggable, "host", window!!, pictures, environment.restart, question, ::dismiss)
         page = created
         setContentView(created.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    val isReady: Boolean get() = page?.isReady == true
+
+    fun textChanged() {
+        if (!released) page?.textChanged()
     }
 
     /** Shows the dialog, or releases everything and rethrows. */
@@ -46,6 +53,13 @@ internal class SettingsDialog(
             release()
             onClosed()
         }
+    }
+
+    /** The same without the window, which is gone already. */
+    fun abandon() {
+        if (released) return
+        release()
+        onClosed()
     }
 
     override fun close() = dismiss()

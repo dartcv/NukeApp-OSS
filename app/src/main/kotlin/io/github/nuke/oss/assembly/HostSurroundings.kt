@@ -1,9 +1,14 @@
 package io.github.nuke.oss.assembly
 
+import android.app.Activity
 import android.app.Application
+import io.github.nuke.oss.feature.api.DialogContent
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.feature.api.runtime.Surroundings
 import io.github.nuke.oss.host.ui.HostScreen
 import io.github.nuke.oss.host.ui.Screen
+import io.github.nuke.oss.ui.UiEnvironment
+import io.github.nuke.oss.ui.show
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -18,6 +23,9 @@ internal class HostSurroundings(application: Application, private val files: Fil
         .apply { allowCoreThreadTimeOut(true) }
 
     override fun folder(id: String): File = File(files, id).apply { mkdirs() }
+
+    override fun dialog(activity: Activity, content: DialogContent, run: (() -> Unit) -> Unit, onGone: () -> Unit): OpenDialog =
+        checkNotNull(UiEnvironment.current) { "Only the main process shows dialogs" }.show(activity, content, run, onGone)
 
     override fun background(action: () -> Unit) = workers.execute(action)
 

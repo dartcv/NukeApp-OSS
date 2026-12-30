@@ -1,7 +1,7 @@
 package io.github.nuke.oss.feature.video
 
-import io.github.nuke.oss.feature.common.DetailRow
-import io.github.nuke.oss.feature.common.DetailSection
+import io.github.nuke.oss.feature.api.DetailRow
+import io.github.nuke.oss.feature.api.DetailSection
 import io.github.nuke.oss.feature.common.dateText
 import io.github.nuke.oss.feature.common.mediaUrls
 import io.github.nuke.oss.host.reflect.Members
