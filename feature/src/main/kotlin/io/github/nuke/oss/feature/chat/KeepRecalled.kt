@@ -1,8 +1,12 @@
 package io.github.nuke.oss.feature.chat
 
+import android.content.Context
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroupOverlay
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.boolOption
@@ -22,7 +26,12 @@ import java.util.WeakHashMap
 /** Messages that were taken back can still be read: they always say that they were not. */
 @Feature(id = "chat.keep_recalled", category = Category.CHAT, hotToggle = true)
 @Requires(queries = [RecallQueries.IsRecalled::class])
-@Optional(queries = [ChatScreenQueries.Message::class, ChatScreenQueries.Adapter::class, ChatScreenQueries.CreateRow::class, ChatScreenQueries.BindRow::class])
+@Optional(
+    queries = [
+        ChatScreenQueries.Message::class, ChatScreenQueries.Adapter::class, ChatScreenQueries.CreateRow::class, ChatScreenQueries.BindRow::class,
+        ChatScreenQueries.MeasureDrawnRow::class, ChatScreenQueries.PartOfDrawnRow::class,
+    ],
+)
 object KeepRecalled : FeatureEntry {
     enum class Mark { NONE, OUTLINE, TINT }
 
@@ -49,17 +58,35 @@ object KeepRecalled : FeatureEntry {
         fun restore(area: View) {
             if (area in before) area.background = before.remove(area)
         }
-        watchRows { row, message ->
-            val area = row.tree().firstOrNull { it.javaClass.simpleName == "DrawChildOptConstraintLayout" } ?: return@watchRows
-            val style = config[mark]
-            restore(area)
-            if (style == Mark.NONE || message !in kept) return@watchRows
-            before[area] = area.background
-            area.background = GradientDrawable().apply {
-                cornerRadius = area.context.dp(10f)
-                if (style == Mark.TINT) setColor(0x33FF4545) else setStroke(area.context.dp(1.5f).toInt(), 0xCCFF4545.toInt())
+        val drawn = drawnRows()
+        val frames = RowOverlays<BubbleFrame>(this)
+        watchHolders { holder, row, message ->
+            val style = config[mark].takeIf { it != Mark.NONE && message in kept }
+            if (drawn != null && row in drawn && row is ViewGroup) {
+                frames.remove(row)
+                if (style == null) return@watchHolders
+                frames.show(row, BubbleFrame(row, look(style, row.context)) { drawn.bubbleOf(holder) })
+                return@watchHolders layOutAgain(drawn, holder, row)
             }
+            val area = row.tree().firstOrNull { it.javaClass.simpleName == "DrawChildOptConstraintLayout" } ?: return@watchHolders
+            restore(area)
+            if (style == null) return@watchHolders
+            before[area] = area.background
+            area.background = look(style, area.context)
         }
         onCloseUi { before.keys.toList().forEach(::restore) }
+    }
+
+    private fun look(style: Mark, context: Context) = GradientDrawable().apply {
+        cornerRadius = context.dp(10f)
+        if (style == Mark.TINT) setColor(0x33FF4545) else setStroke(context.dp(1.5f).toInt(), 0xCCFF4545.toInt())
+    }
+
+    private class BubbleFrame(row: ViewGroup, private val look: Drawable, private val bubble: () -> Rect?) : RowOverlay(row) {
+        override fun attach(overlay: ViewGroupOverlay) = overlay.add(look)
+        override fun detach(overlay: ViewGroupOverlay) = overlay.remove(look)
+        override fun place() {
+            look.bounds = bubble() ?: Rect()
+        }
     }
 }
