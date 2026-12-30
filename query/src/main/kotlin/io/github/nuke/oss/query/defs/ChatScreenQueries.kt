@@ -17,7 +17,7 @@ object ChatScreenQueries {
     object Message : HostClass(MessageQueries.MESSAGE)
     object NewMessage : HostMethod(MessageQueries.MESSAGE, "<init>()")
 
-    /** The adapter of the list of messages; its constructors take what holds the messages second. */
+    /** The adapter of the list of messages; it tells the message at a position, or its constructors take what holds them second. */
     object Adapter : HostClass(ADAPTER)
     object CreateRow : HostMethod(ADAPTER, "* onCreateViewHolder(*, int)")
     object BindRow : HostMethod(ADAPTER, "void onBindViewHolder(*, int, java.util.List)")

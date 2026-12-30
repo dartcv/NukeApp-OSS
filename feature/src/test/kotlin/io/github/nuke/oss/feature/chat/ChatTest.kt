@@ -136,6 +136,27 @@ class ChatTest {
         assertEquals("an adapter that was there before", 4, heard.size)
     }
 
+    private class Telling(private val messages: List<Message>) {
+        fun onCreateViewHolder(list: Any?, kind: Int): Row? = null
+        fun onBindViewHolder(row: Row?, at: Int, changes: List<Any?>?) = Unit
+        fun at(position: Int): Message? = messages.getOrNull(messages.size - 1 - position)
+    }
+
+    @Test fun anAdapterMayTellItsMessagesItself() {
+        val bind = method(Telling::class.java, "onBindViewHolder")
+        val queries = rowQueries + mapOf(
+            ChatScreenQueries.Adapter to Telling::class.java, ChatScreenQueries.CreateRow to method(Telling::class.java, "onCreateViewHolder"), ChatScreenQueries.BindRow to bind,
+        )
+        val heard = ArrayList<Any?>()
+        val scope = FakeScope(queries).apply { watchRows { row, message -> heard += row; heard += message.host } }
+        val row = Row(View(null))
+        val (a, b) = List(2) { message(it + 1L) }
+        // Made before the feature: nothing has to be seen of that.
+        val adapter = Telling(listOf(a, b))
+        for (at in 0..2) scope.call(bind, row, at, null, receiver = adapter)
+        assertEquals(listOf(row.itemView, b, row.itemView, a), heard)
+    }
+
     @Test fun aSwipeGoesLeft() {
         fun swipe(x: Float, y: Float) = Swipe().apply { down(500f, 500f) }.up(x, y, 1000)
         assertEquals(listOf(true, false, false, true, false), listOf(swipe(299f, 500f), swipe(300f, 500f), swipe(800f, 500f), swipe(200f, 640f), swipe(200f, 650f)))
