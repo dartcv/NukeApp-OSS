@@ -38,6 +38,8 @@ internal class SparkRewards(private val network: PageNetwork) : RewardSource {
             for (i in 0 until tasks.length()) {
                 if (++visited > 10_000) throw RewardException("There are too many tasks")
                 val task = tasks.optJSONObject(i) ?: throw RewardException("A task is no object")
+                // Douyin's page offers nothing of a locked task, nor of those inside it.
+                if (task.optJSONObject("lock_info")?.opt("locked").let { it == true || it == 1 }) continue
                 val reward = reward(task)
                 // Claiming a task claims those inside it as well.
                 if (reward != null) found += reward else task.optJSONArray("sub_tasks")?.let { collect(it, depth + 1) }
@@ -64,7 +66,9 @@ internal class SparkRewards(private val network: PageNetwork) : RewardSource {
 
     private companion object {
         const val HOST = "https://api.amemv.com"
-        const val VERSION = "scm_version=1.0.0.666&scm_version_v2=1.0.0.666"
+
+        /** The version of Douyin's own page of tasks, which sends it with each request. */
+        const val VERSION = "scm_version=1.0.0.1361&scm_version_v2=1.0.0.1361"
         const val DONE = 2L
 
         /** What a tap on the task's button does. */

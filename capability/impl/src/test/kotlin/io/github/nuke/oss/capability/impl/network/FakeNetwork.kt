@@ -76,7 +76,11 @@ class FakeNetwork(var answer: (path: String, body: JSONObject?) -> Any?) {
     }
 
     object Requests {
-        @JvmStatic fun get(url: String, headers: Map<String, String>, callback: Response, provider: Provider, a: Boolean, b: Boolean, limit: Int) = run(url, null, callback)
+        /** Douyin asks for any Map but casts it. */
+        @JvmStatic fun get(url: String, headers: Map<String, String>, callback: Response, provider: Provider, a: Boolean, b: Boolean, limit: Int) {
+            headers as LinkedHashMap
+            run(url, null, callback)
+        }
 
         @JvmStatic fun post(
             url: String, headers: Map<String, String>, type: String, body: JSONObject, callback: Response, provider: Provider, a: Boolean, b: Boolean, limit: Int,
