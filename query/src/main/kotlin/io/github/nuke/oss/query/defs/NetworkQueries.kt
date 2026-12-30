@@ -3,6 +3,7 @@ package io.github.nuke.oss.query.defs
 import io.github.nuke.oss.query.HostClass
 import io.github.nuke.oss.query.HostField
 import io.github.nuke.oss.query.HostMethod
+import io.github.nuke.oss.query.MethodQuery
 import io.github.nuke.oss.runtime.annotation.QueryGroup
 
 /** Douyin's own network, as the web pages inside it use it: it signs requests and knows the account. */
@@ -30,8 +31,14 @@ object NetworkQueries {
         "* doPostForString(boolean, int, String, java.util.Map, java.util.List, com.bytedance.retrofit2.mime.TypedOutput, Object)",
     )
 
-    /** Makes a Retrofit for an address; only newer providers have it. */
-    object NewRetrofit : HostMethod("$RUNTIME.depend.IHostNetworkDependV2", "* *(String, java.util.Map)")
+    /** Makes a Retrofit for an address and a Map of settings; only newer providers have it. Since Douyin 41.7.0 it takes a flag too. */
+    object NewRetrofit : MethodQuery(version = 1, {
+        matcher {
+            declaredClass = "$RUNTIME.depend.IHostNetworkDependV2"
+            addAnyOf { paramTypes("java.lang.String", "java.util.Map") }
+            addAnyOf { paramTypes("java.lang.String", "java.util.Map", "boolean") }
+        }
+    })
     object NewHeader : HostMethod("com.bytedance.retrofit2.client.Header", "<init>(String, String)")
 
     /** Type, content and names. */

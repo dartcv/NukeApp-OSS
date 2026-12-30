@@ -55,7 +55,9 @@ internal class PageNetwork(private val queries: QueryResults, private val timeou
         val post = queries.method(NetworkQueries.ServicePost)
         val newRetrofit = queries.method(NetworkQueries.NewRetrofit)
         val retrofit = if (newRetrofit.declaringClass.isInstance(provider)) {
-            call(newRetrofit, provider, address, hashMapOf("isCustomizedCookie" to false, "needAddCommonParams" to true))
+            val settings = hashMapOf("isCustomizedCookie" to false, "needAddCommonParams" to true)
+            // Douyin itself says no to the flag of newer versions.
+            if (newRetrofit.parameterCount == 2) call(newRetrofit, provider, address, settings) else call(newRetrofit, provider, address, settings, false)
         } else {
             Members.call(provider, "createRetrofit", address, false)
         }

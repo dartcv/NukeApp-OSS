@@ -15,6 +15,9 @@ class FakeNetwork(var answer: (path: String, body: JSONObject?) -> Any?) {
     val headers = mutableListOf<Any?>()
     var started = true
     var newRetrofit = true
+
+    /** The newer form of the method that makes a Retrofit, with a flag. */
+    var withFlag = false
     var startFails = false
     var cancelled = 0
 
@@ -22,13 +25,13 @@ class FakeNetwork(var answer: (path: String, body: JSONObject?) -> Any?) {
         current = this
     }
 
-    val queries: Map<out Query, Any> = mapOf(
+    val queries: Map<out Query, Any> get() = mapOf(
         NetworkQueries.Runtime to Runtime::class.java.getDeclaredField("INSTANCE"),
         NetworkQueries.Provider to methodOf(Runtime::class.java, "getHostNetworkDepend"),
         NetworkQueries.Get to methodOf(Requests::class.java, "get"),
         NetworkQueries.Post to methodOf(Requests::class.java, "post"),
         NetworkQueries.ServicePost to methodOf(Api::class.java, "doPostForString"),
-        NetworkQueries.NewRetrofit to methodOf(NewProvider::class.java, "make"),
+        NetworkQueries.NewRetrofit to methodOf(NewProvider::class.java, if (withFlag) "makeWithFlag" else "make"),
         NetworkQueries.NewHeader to Header::class.java.declaredConstructors.single(),
         NetworkQueries.NewBody to Body::class.java.declaredConstructors.single(),
         NetworkQueries.RequestContext to Context::class.java,
@@ -52,6 +55,7 @@ class FakeNetwork(var answer: (path: String, body: JSONObject?) -> Any?) {
 
     interface NewProvider : Provider {
         fun make(address: String, options: Map<String, Any?>): Retrofit
+        fun makeWithFlag(address: String, options: Map<String, Any?>, flag: Boolean): Retrofit
     }
 
     class Old : Provider {
@@ -60,6 +64,7 @@ class FakeNetwork(var answer: (path: String, body: JSONObject?) -> Any?) {
 
     class New : NewProvider {
         override fun make(address: String, options: Map<String, Any?>) = Retrofit(address)
+        override fun makeWithFlag(address: String, options: Map<String, Any?>, flag: Boolean) = Retrofit(address).also { check(!flag) }
     }
 
     class Runtime private constructor() {

@@ -32,6 +32,12 @@ class PageNetworkTest {
         assertEquals("77", network.commonParameters()["device_id"])
     }
 
+    @Test fun serviceWithTheFlagOfNewerVersions() {
+        fake.withFlag = true
+        val newer = PageNetwork(FakeQueries(fake.queries), timeoutMs = 50)
+        assertEquals(1, newer.service("https://host", "/path", linkedMapOf("k" to "v"), JSONObject().put("n", 5L)).getInt("a"))
+    }
+
     @Test fun anythingButJsonIsAnErrorOfARequestThatWasSent() {
         for (answer in listOf(500, 302, "[]", "", IOException("secret"), IllegalArgumentException(), null)) {
             fake.answer = { _, _ -> answer }
