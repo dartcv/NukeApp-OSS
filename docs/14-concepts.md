@@ -188,7 +188,7 @@ events.subscribe(MessageReceived) { if (config[optionFor(it.peer.type)]) reader.
 ```
 
 - 事件源在 Hook 里只调用 `sink.emit(event)`，它只是排队；监听者在事件线程上运行，不会拖慢抖音。
-- 目前还没有事件。
+- 目前只有一个事件：`message.received`，别人发来的新消息。
 
 ## 7. 功能
 

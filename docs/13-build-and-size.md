@@ -2,7 +2,7 @@
 
 ## 1. 工具链
 
-版本全部固定在 `gradle/libs.versions.toml`、`native/zygisk/rust-toolchain.toml`、`ui/web/package-lock.json` 与 `native/third_party.lock.json`。2026 年 12 月的版本表：
+版本全部固定在 `gradle/libs.versions.toml`、`native/*/rust-toolchain.toml`、`ui/web/package-lock.json` 与 `native/third_party.lock.json`。2026 年 12 月的版本表：
 
 | 项 | 版本 |
 |---|---|
@@ -111,7 +111,8 @@ R8 规则在 `app/proguard-rules.pro`（每条的理由写在文件里），只�
 | `checkStrings` | 各语言键一致、占位符一致、派生键齐全、无硬编码中文（见 [03](03-i18n.md#9-校验checkstrings)） |
 | `checkApkContents` | 入口类在 dex 中；`java_init.list`、`scope.list`、`xposedscope`、根目录 `module.prop` 与 `HostScope` 和版本号一致；Magisk 安装文件齐全；`.so` 存在且 16 KiB 对齐；没有抖音的类、框架 API 类、被禁止的依赖与 Kotlin 残留资源 |
 | `checkApkSize` | 体积预算 |
-| `:ui:typecheckWebUi` | `tsc --noEmit` |
+| `:ui:webTest` | 网页的单元测试（vitest） |
+| `:ui:webBuild` | 类型检查（`tsc --noEmit`）与打包；构建 APK 时运行 |
 | `:app:testNative`、`:app:buildNative` | `cargo test`、`cargo clippy -D warnings`；导出符号、动态依赖与对齐检查 |
 | `:app:checkSignatureGuard` | 发布 APK 能通过自己的签名校验，被改动的副本不能（见 [04](04-loaders.md#9-签名校验)） |
 | `:app:checkInstaller` | `tools/check_zygisk_installer.py`：在临时目录模拟 Magisk 安装 |

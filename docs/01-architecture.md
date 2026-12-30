@@ -44,8 +44,8 @@
 | Zygisk 模式没有 Xposed 框架 | 自带 ART Hook（LSPlant），自行加载 DEX、原生库和资源 |
 | Zygisk 特化后 SELinux 不允许读模块目录 | 所需文件在 `preAppSpecialize` 阶段读入内存 |
 | 模块代码运行在抖音进程里，ClassLoader 与宿主不同 | 抖音的类只能用宿主的 ClassLoader 按名取得，不能写在 `import` 里；模块资源需要单独加载 |
-| Android 隐藏 API 限制 | 少量反射需要豁免，统一收口在 `:core:host` |
-| 体积优先 | 不用 AndroidX/Compose；运行时依赖只有 Kotlin 标准库和 DexKit |
+| Android 隐藏 API 限制 | 尽量不用隐藏成员，不做豁免；用到的地方见 [12](12-host-access.md#7-隐藏-api) |
+| 体积优先 | 不用 AndroidX/Compose；运行时依赖只有 [13 第 2 节](13-build-and-size.md#2-依赖策略)列出的四个 |
 
 ## 3. 分层
 

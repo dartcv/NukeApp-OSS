@@ -197,7 +197,7 @@ object SplashPage : HostClass(SPLASH)
      └─ 查询 message.MarkRead     NOT_FOUND
 ```
 
-诊断页面与 `UNAVAILABLE` 错误都携带这条原因链，界面用 `lock_*` 字符串本地化展示。
+诊断页面与 `UNAVAILABLE` 错误都携带这条原因链，界面用 `web_lock_*` 文案说明是哪一类，再原样列出原因链。
 
 ## 8. 运行时取结果
 

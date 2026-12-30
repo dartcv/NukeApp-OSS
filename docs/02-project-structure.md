@@ -19,7 +19,7 @@ NukeApp-OSS/
 │     ├─ nuke.ksp.gradle.kts            应用 KSP 并接入 :ksp 处理器
 │     ├─ conventions/                     版本目录访问、Kotlin 参数、签名来源、边界检查注册
 │     └─ checks/                          CheckBoundaries、CheckStrings、CheckApkContents、
-│                                         ApkSizeReport、BuildWebUi、BuildNative、GenerateMagiskProp
+│                                         ApkSizeReport、BundleWebUi、BuildNative、GenerateEntryMetadata
 ├─ app/                                   :app  唯一的 application 模块：组装与打包
 │  ├─ host-scope.properties               宿主包名与不进入的子进程
 │  └─ src/main/
@@ -38,7 +38,7 @@ NukeApp-OSS/
 │  ├─ loader/                             :core:loader  Android library
 │  │  └─ io/github/nuke/oss/{loader/{xposed82,libxposed102,zygisk},backend/{xposed82,libxposed102,lsplant}}
 │  └─ host/                               :core:host  Android library
-│     └─ io/github/nuke/oss/host/{classloader,resources,service,reflect,lifecycle,storage,dex,im,ui}
+│     └─ io/github/nuke/oss/host/{resources,service,reflect,lifecycle,storage,dex,im,ui}
 ├─ i18n/                                  :i18n  Android library：全部外显字符串
 │  └─ src/main/res/{values,values-zh,values-b+zh+Hant}/strings.xml
 ├─ query/                                 :query  Android library（DexKit）
@@ -48,7 +48,7 @@ NukeApp-OSS/
 │  └─ transport/                          :protocol:transport  Android library：借抖音的 IM SDK 收发
 ├─ capability/
 │  ├─ api/                                :capability:api  纯 JVM：契约、共享模型、客户端接口、处理器 SPI
-│  │  └─ io/github/nuke/oss/capability/{client,spi,model,spec/<领域>}
+│  │  └─ io/github/nuke/oss/capability/{client,codec,spi,model,spec/<领域>}
 │  ├─ runtime/                            :capability:runtime  纯 JVM：客户端实现、拦截器、路由、事件总线
 │  └─ impl/                               :capability:impl  Android library：处理器与事件源
 │     └─ io/github/nuke/oss/capability/impl/<领域>/
@@ -82,7 +82,7 @@ NukeApp-OSS/
 |---|---|---|---|---|
 | `:core:runtime` | JVM | 注解（含 `@Feature` 用到的分类、阶段、进程枚举）；Hook 契约与调度（HookService）；可用性模型与依赖图求解；功能生命周期；诊断与配置模型；日志接口；`LoaderEnv` 契约 | 无 | 无 |
 | `:core:loader` | Android | 三个入口与三个 Hook 后端；入口仲裁；Zygisk 的 Java 侧引导与 LSPlant JNI 驱动 | core:runtime | 无（框架 API 为 compileOnly） |
-| `:core:host` | Android | 模块资源；宿主代码身份；宿主服务定位；生命周期与首帧；文件存储；隐藏 API 豁免 | core:runtime、i18n | 无 |
+| `:core:host` | Android | 模块资源；宿主代码身份；宿主服务定位；生命周期与首帧；文件存储 | core:runtime、i18n | 无 |
 | `:i18n` | Android | 全部字符串资源；`Strings` 门面；生成的键名 → 资源 ID 表 | 无 | 无 |
 | `:query` | Android | 查询定义（公开）；DexKit 执行、缓存、结果解析（internal） | core:runtime、core:host | DexKit |
 | `:protocol:codec` | JVM | Protobuf 线格式读写、动态消息、JSON 映射、输入上限 | 无 | 无（`org.json` 为 compileOnly） |
@@ -91,11 +91,11 @@ NukeApp-OSS/
 | `:capability:runtime` | JVM | 客户端实现、拦截器、路由、调度、事件总线、JSON 动态入口 | capability:api、core:runtime | 无 |
 | `:capability:impl` | Android | 能力处理器与事件源 | capability:api、core:runtime、core:host、query、protocol:codec、protocol:transport | 无 |
 | `:feature:api` | Android | 功能框架：`FeatureEntry`、`FeatureScope`、选项 DSL、`FeatureDescriptor` | capability:api、core:runtime、core:host、query、i18n | 无 |
-| `:feature` | Android | 全部用户功能 | feature:api（及其传递依赖） | 无 |
+| `:feature` | Android | 全部用户功能 | feature:api（及其传递依赖） | Silk-Codec-Android |
 | `:mcp` | JVM | MCP JSON-RPC、Streamable HTTP、鉴权、工具映射 | capability:api、core:runtime | 无 |
 | `:ui` | Android | 设置入口（系统功能）、WebView 容器、Bridge | feature:api（及其传递依赖） | 无（React 产物作为 assets） |
 | `:ksp` | JVM | 注解处理器 | 无 | 永不打包 |
-| `:app` | Application | 组装、入口元数据、打包、管理端点处理器、模块自身启动页 | 全部 | — |
+| `:app` | Application | 组装、入口元数据、打包、管理端点处理器、模块自身启动页 | 全部 | libxposed service |
 
 ### 禁止的依赖
 
@@ -154,7 +154,7 @@ KSP 只能看到当前模块的源码，所以分两段：
 
 | 目录 | 构建方式 | 产物去向 |
 |---|---|---|
-| `ui/web` | `npm ci && npm run build`（Vite），由 `:ui:bundleWebUi` 调用 | `ui/build/generated/webui/assets/webui/index.html`，作为 `:ui` 的 assets 源目录；不提交到仓库 |
+| `ui/web` | `npm ci && npm run build`（Vite），由 `:ui:webBuild` 调用 | `ui/build/generated/assets/bundle<变体>WebUi/webui/index.html`，作为 `:ui` 的 assets 源目录；不提交到仓库 |
 | `native/zygisk` | `tools/build_native.py`（cargo 与 CMake），由 `:app:buildNative` 调用 | APK 条目 `zygisk/arm64-v8a` |
 | `native/guard` | 同上 | `lib/arm64-v8a/libnuke_guard.so`（只在发布版） |
 | `native/risk` | 同上 | `lib/arm64-v8a/libnuke_risk.so` |

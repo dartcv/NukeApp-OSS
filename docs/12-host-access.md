@@ -68,9 +68,9 @@ object AdQueries {
 
 ## 7. 隐藏 API
 
-- 需要豁免的场景很少：模块资源的 `addAssetPath` 退路、少量 ART 相关反射。
-- 统一在 `:core:host` 的 `hiddenapi` 包里自行实现豁免，只在引导阶段调用一次，不引入 HiddenApiBypass 依赖。
-- 豁免失败时如实报告，依赖它的步骤失败并记录诊断。
+- 模块不豁免隐藏 API，也不引入 HiddenApiBypass 依赖。
+- 用到隐藏成员的地方很少：模块资源的 `addAssetPath` 退路（`ModuleResources`），以及 Zygisk 入口对 `LoadedApk.makeApplication*` 的反优化。
+- 前者取不到时模块资源不可用，并写失败记录；后者取不到时只记日志，启动照常继续。
 
 ## 8. 边界规则
 

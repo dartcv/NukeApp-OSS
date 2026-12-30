@@ -18,7 +18,7 @@
 
 - 不需要声明 Activity，不需要 Instrumentation Hook，三种加载方式都可用。
 - 返回键交给页面：Bridge 发出 `ui.back` 通知，React 先处理页面内返回，已在首页时关闭 Dialog。
-- 以后若需要文件选择器等依赖 Activity 结果的能力，再换成寄生 Activity。
+- 选图片要用到 Activity 的结果：`FilePicker` 从当前 Activity 打开系统的选择器，再 Hook 它的 `onActivityResult` 取回答案，所以不需要自己的 Activity。
 
 ## 3. 技术栈与体积
 
@@ -41,12 +41,12 @@
 ui/web/src/**  ─┐
 keys.gen.ts  ───┼─ npm ci && npm run build（Vite）─▶ ui/web/dist/index.html
 package-lock ───┘                                         │
-                         :ui:bundleWebUi 复制 ◀────────────┘
+                         :ui:bundle<变体>WebUi 复制 ◀──────┘
                                  ▼
-          ui/build/generated/webui/assets/webui/index.html（作为 :ui 的 assets 源目录）
+          ui/build/generated/assets/bundle<变体>WebUi/webui/index.html（作为 :ui 的 assets 源目录）
 ```
 
-- `:ui:bundleWebUi` 是带输入输出声明的 Gradle 任务，源码不变时不重新构建。
+- `:ui:webBuild` 与 `:ui:bundle<变体>WebUi`（例如 `:ui:bundleDebugWebUi`）是带输入输出声明的 Gradle 任务，源码不变时不重新构建。
 - 完整构建需要 Node LTS 与 npm。只改 Kotlin 时可以用 `-Pnuke.webui.skip=true`，打包一个占位页面。
 - 构建产物不提交到仓库。
 
@@ -106,7 +106,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 
 ## 7. 主题与适配
 
-- 外观与交互照搬旧版的设计系统 NukeUI（`dev` 分支的 `core/designsystem`，Compose）。`ui/web/src/nukeui/` 是它的网页版：尺寸、颜色、时长与 Compose 代码一致（1 dp = 1 px），不依赖本项目的其它代码，页面只从 `nukeui/index.ts` 导入。没有用到的组件（底部抽屉、溢出菜单）没有移植。
+- 外观与交互照搬旧版的设计系统 NukeUI（`v0.1.2` 标签的 `core/designsystem`，Compose）。`ui/web/src/nukeui/` 是它的网页版：尺寸、颜色、时长与 Compose 代码一致（1 dp = 1 px），不依赖本项目的其它代码，页面只从 `nukeui/index.ts` 导入。没有用到的组件（底部抽屉、溢出菜单）没有移植。
 - 强调色由 `color.ts` 换算成各处用到的颜色；与底色太接近的会调整明度，对比度至少 2.1，小字至少 4.5。没有选过时不保存，用默认色。
 - 背景图片由系统的图片选择器选取，缩小到屏幕大小，以 `data:` URL 存在模块数据目录的 `background` 文件里（上限 8 MiB），经 `module.background.get` 交给页面。它不进配置备份，也不提供给 MCP。
 - 点击效果：`press.ts` 用一个全局监听器处理所有带 `data-press` 的元素。按下时按弹簧（阻尼比 0.5，刚度 300）缩小 4 px，随手指倾斜，松手弹回；开始滚动即取消。快速轻点时也会先压下七成再弹回，这一点比原版更明显。

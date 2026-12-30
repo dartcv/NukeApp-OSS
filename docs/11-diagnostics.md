@@ -20,10 +20,11 @@
 | `LOCKED_QUERY` | 依赖的查询失败：`NOT_FOUND`、`AMBIGUOUS`、`ERROR`、`RESOLVE_FAILED`、`DEPENDENCY_FAILED` | 抖音或模块更新后自动重扫；或手动"重新扫描" |
 | `LOCKED_DEPENDENCY` | 依赖的能力或事件被锁定 | 随上游解除 |
 | `LOCKED_FAILURE` | 存在未清除的失败记录 | 在诊断页清除记录 |
-| `UNSUPPORTED_LOADER` | 需要的 Hook 能力当前加载方式不支持（例如 XP82 下的 `intercept`） | 换用其它加载方式 |
 | `DISABLED` | 用户关闭（仅功能） | 用户开启 |
 | `SAFE_MODE` | 安全模式下不安装 | 退出安全模式 |
 | `NOT_IN_PROCESS` | 不在当前进程运行 | — |
+
+功能用了当前加载方式不支持的动词（XP82 下的 `intercept`）时，安装会失败并留下失败记录，状态是 `LOCKED_FAILURE`。现有的功能都不用它。
 
 原因链是一个列表，从被锁定的主体一直指向根因：
 
@@ -32,7 +33,7 @@ data class LockReason(val kind: LockKind, val subjectId: String, val detail: Str
 // 例如：[CAPABILITY conversation.mark_read] → [QUERY message.MarkRead NOT_FOUND]
 ```
 
-界面用 `lock_<kind>` 字符串本地化展示；`detail` 是英文技术信息，放在可展开区域。
+界面用 `web_lock_*` 文案说明是哪一类，点开后列出原因链；`detail` 是英文技术信息。
 
 ## 3. 失败记录
 

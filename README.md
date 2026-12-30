@@ -10,7 +10,7 @@
 
 NukeApp-OSS 是给**抖音**（`com.ss.android.ugc.aweme`）用的 Xposed / Zygisk 模块。装好以后，抖音的设置页里会多出一行「NukeApp-OSS」，点进去是一百多项功能开关。
 
-> **这个分支是重写版，还没有在真机上测试过。** 旧版的功能都已搬到新的架构上，脚本功能和免 root 修补器 NukePatcher 除外，这两样不再提供。日常使用请先用 [`dev` 分支](https://github.com/dartcv/NukeApp-OSS/tree/dev)的版本；愿意帮忙测试的话，按[测试清单](docs/testing-phase1.md)来。新版不读取旧版的配置。
+> **`dev` 分支现在是重写版，还没有在真机上测试过。** 旧版的功能都已搬到新的架构上，脚本功能和免 root 修补器 NukePatcher 除外，这两样不再提供。日常使用请先用旧版的 [v0.1.2](https://github.com/dartcv/NukeApp-OSS/releases/tag/v0.1.2)；愿意帮忙测试的话，按[测试清单](docs/testing-phase1.md)来。新版不读取旧版的配置。
 
 ## 能做什么
 
