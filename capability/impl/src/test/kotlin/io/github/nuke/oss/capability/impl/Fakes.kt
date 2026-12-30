@@ -21,6 +21,7 @@ import io.github.nuke.oss.query.SingleFieldQuery
 import io.github.nuke.oss.query.SingleMethodQuery
 import java.io.File
 import java.lang.reflect.Constructor
+import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
@@ -37,6 +38,7 @@ class FakeQueries(private val found: Map<out Query, Any>) : QueryResults {
     override fun clazz(query: SingleClassQuery) = checkNotNull(found[query]) as Class<*>
     override fun method(query: SingleMethodQuery) = checkNotNull(found[query]) as Method
     override fun constructor(query: SingleMethodQuery) = checkNotNull(found[query]) as Constructor<*>
+    override fun executable(query: SingleMethodQuery) = checkNotNull(found[query]) as Executable
     override fun field(query: SingleFieldQuery) = checkNotNull(found[query]) as Field
     @Suppress("UNCHECKED_CAST")
     override fun methods(query: MethodsQuery) = checkNotNull(found[query]) as List<Method>

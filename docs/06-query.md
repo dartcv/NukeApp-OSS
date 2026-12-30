@@ -206,6 +206,7 @@ interface QueryResults {          // 由 FeatureScope / HandlerContext 提供，
     fun clazz(query: ClassQuery): Class<*>
     fun method(query: MethodQuery): Method
     fun constructor(query: MethodQuery): Constructor<*>
+    fun executable(query: MethodQuery): Executable   // 随抖音版本不同，找到的可能是方法，也可能是构造器
     fun field(query: FieldQuery): Field              // 已设为可访问
     fun methods(query: MethodsQuery): List<Method>
 }

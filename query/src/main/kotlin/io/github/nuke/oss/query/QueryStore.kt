@@ -4,6 +4,7 @@ import io.github.nuke.oss.query.resolve.Resolver
 import io.github.nuke.oss.runtime.diagnostics.LockKind
 import io.github.nuke.oss.runtime.diagnostics.LockReason
 import java.lang.reflect.Constructor
+import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.IdentityHashMap
@@ -84,6 +85,7 @@ class QuerySnapshot internal constructor(private val catalog: Catalog, private v
         override fun clazz(query: SingleClassQuery): Class<*> = single(query)
         override fun method(query: SingleMethodQuery): Method = single(query)
         override fun constructor(query: SingleMethodQuery): Constructor<*> = single(query)
+        override fun executable(query: SingleMethodQuery): Executable = single(query)
         override fun field(query: SingleFieldQuery): Field = single(query)
         override fun methods(query: MethodsQuery): List<Method> = objects(query).map { cast(query, it) }
 

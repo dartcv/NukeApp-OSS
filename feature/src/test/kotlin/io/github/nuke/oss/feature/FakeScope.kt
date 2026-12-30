@@ -99,6 +99,7 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
         override fun clazz(query: SingleClassQuery): Class<*> = found(query) as Class<*>
         override fun method(query: SingleMethodQuery): Method = found(query) as Method
         override fun constructor(query: SingleMethodQuery): Constructor<*> = found(query) as Constructor<*>
+        override fun executable(query: SingleMethodQuery): Executable = found(query) as Executable
         override fun field(query: SingleFieldQuery): Field = (found(query) as Field).apply { isAccessible = true }
         override fun methods(query: MethodsQuery): List<Method> = (found(query) as List<*>).map { it as Method }
         private fun found(query: Query): Any = checkNotNull(results[query]) { "The test has no result for ${query.javaClass.name}" }

@@ -95,8 +95,15 @@ object ShareQueries {
         "static com.ss.android.ugc.aweme.refactor.douyin.share.impl.ShareUtilImpl *()",
     )
 
-    /** Makes the list of friends in the share panel, for what its argument holds. */
-    object NewFriendList : MethodQuery(version = 1, { matcher { name = "<init>"; paramCount = 1; usingEqStrings("internalLoadAllContacts from ") } })
+    /** Makes the list of friends in the share panel, for what its argument holds: a constructor, or since Douyin 41.7.0 what returns the list. */
+    object NewFriendList : MethodQuery(version = 2, {
+        matcher {
+            addAnyOf { name = "<init>" }
+            addAnyOf { declaredClass = "com.ss.android.ugc.aweme.im.share.impl.IMShareServiceImpl" }
+            paramCount = 1
+            usingEqStrings("internalLoadAllContacts from ")
+        }
+    })
 
     /** Shares with friends, given as Douyin's own objects, and tells the third argument how that went. */
     object ShareWith : HostMethod(
