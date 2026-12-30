@@ -13,6 +13,8 @@ interface QueryResults {
     fun clazz(query: SingleClassQuery): Class<*>
     fun method(query: SingleMethodQuery): Method
     fun constructor(query: SingleMethodQuery): Constructor<*>
+
+    /** Accessible. */
     fun field(query: SingleFieldQuery): Field
     fun methods(query: MethodsQuery): List<Method>
 }

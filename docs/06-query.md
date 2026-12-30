@@ -206,7 +206,7 @@ interface QueryResults {          // 由 FeatureScope / HandlerContext 提供，
     fun clazz(query: ClassQuery): Class<*>
     fun method(query: MethodQuery): Method
     fun constructor(query: MethodQuery): Constructor<*>
-    fun field(query: FieldQuery): Field
+    fun field(query: FieldQuery): Field              // 已设为可访问
     fun methods(query: MethodsQuery): List<Method>
 }
 ```
