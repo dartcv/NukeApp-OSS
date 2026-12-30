@@ -1,5 +1,6 @@
 package io.github.nuke.oss.feature.chat
 
+import android.graphics.Rect
 import android.view.View
 import com.bytedance.im.core.model.Conversation
 import com.bytedance.im.core.model.IMError
@@ -155,6 +156,47 @@ class ChatTest {
         val adapter = Telling(listOf(a, b))
         for (at in 0..2) scope.call(bind, row, at, null, receiver = adapter)
         assertEquals(listOf(row.itemView, b, row.itemView, a), heard)
+    }
+
+    private class Content(private val bubble: Rect?) { fun part(name: String): Rect? = bubble.takeIf { name == "msg_cell_content_core_anchor" } }
+    private class DrawnRow : View(null) { fun sized(width: Int, height: Int) = Unit }
+    private open class Holder(@JvmField val itemView: View, @JvmField var content: Content?)
+    private class CellHolder(view: View, content: Content?) : Holder(view, content)
+
+    private val drawnQueries: Map<Query, Any> =
+        mapOf(ChatScreenQueries.MeasureDrawnRow to method(DrawnRow::class.java, "sized"), ChatScreenQueries.PartOfDrawnRow to method(Content::class.java, "part"))
+
+    @Test fun douyinTellsWhereTheBubbleOfADrawnRowIs() {
+        val rows = FakeScope(drawnQueries).drawnRows()!!
+        val bubble = Rect()
+        assertEquals(listOf(true, false), listOf(DrawnRow(), View(null)).map { it in rows })
+        val holder = CellHolder(DrawnRow(), Content(bubble))
+        assertSame(bubble, rows.bubbleOf(holder))
+        holder.content = Content(null)
+        assertNull("a date", rows.bubbleOf(holder))
+        holder.content = null
+        assertNull("nothing yet", rows.bubbleOf(holder))
+        for (one in drawnQueries.keys) assertNull(FakeScope(drawnQueries - one).drawnRows())
+    }
+
+    @Test fun aBubbleThatComesLateIsWaitedFor() {
+        val scope = FakeScope(drawnQueries)
+        val rows = scope.drawnRows()!!
+        val holder = CellHolder(DrawnRow(), Content(null))
+        scope.layOutAgain(rows, holder, holder.itemView)
+        repeat(2) { scope.runPosted() }
+        assertEquals("still waiting", 1, scope.posted.size)
+        holder.content = Content(Rect())
+        scope.runPosted()
+        assertEquals(0, scope.posted.size)
+        scope.layOutAgain(rows, holder, holder.itemView)
+        assertEquals("already there", 0, scope.posted.size)
+    }
+
+    @Test fun theMarkIsBesideTheBubbleAndInTheRow() {
+        fun beside(left: Int, right: Int, isOwn: Boolean) = RepeatMark.beside(left, right, isOwn, width = 100, gap = 10, room = 1000)
+        assertEquals(listOf(310, 490), listOf(beside(50, 300, false), beside(600, 950, true)))
+        assertEquals("a wide bubble", listOf(900, 0), listOf(beside(50, 980, false), beside(20, 950, true)))
     }
 
     @Test fun aSwipeGoesLeft() {

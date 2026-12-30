@@ -22,7 +22,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Main thread. [created] hears of each new row with its list, [bound] of the message that a row shows from now on; rows are
  * used again for other messages. Needs Message, Adapter, CreateRow and BindRow of [ChatScreenQueries].
  */
-internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (row: View, message: ChatMessage) -> Unit) {
+internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (row: View, message: ChatMessage) -> Unit) =
+    watchHolders(created) { _, row, message -> bound(row, message) }
+
+/** The same with what Douyin holds a row in, which [DrawnRows] asks. */
+internal fun FeatureScope.watchHolders(created: (list: Any, row: View) -> Unit = { _, _ -> }, bound: (holder: Any, row: View, message: ChatMessage) -> Unit) {
     val messageAt = askAdapter() ?: watchStores()
     after(ChatScreenQueries.CreateRow) {
         val row = (outcome as? Outcome.Returned)?.value?.let(::viewOf)
@@ -32,8 +36,9 @@ internal fun FeatureScope.watchRows(created: (list: Any, row: View) -> Unit = { 
     after(ChatScreenQueries.BindRow) {
         if (outcome !is Outcome.Returned) return@after
         val adapter = receiver ?: return@after
-        val row = args[0]?.let(::viewOf) ?: return@after
-        messageAt(adapter, args[1] as Int)?.let { bound(row, ChatMessage(it)) }
+        val holder = args[0] ?: return@after
+        val row = viewOf(holder) ?: return@after
+        messageAt(adapter, args[1] as Int)?.let { bound(holder, row, ChatMessage(it)) }
     }
 }
 
