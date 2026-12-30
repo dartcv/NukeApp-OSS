@@ -108,7 +108,7 @@ object ChatQueries {
     /** A method of the class that asks the server for red packets, by the request that it refuses. */
     object RedPacketApi : MethodQuery(version = 1, { matcher { usingStrings("RedPacketApi request params invalid, request=") } })
 
-    object MessageExtras : HostMethod(MessageQueries.MESSAGE, "java.util.Map getExt()")
+    object MessageExtras : HostMethod(MessageQueries.MESSAGE, "* getExt()")
     object MessageIsOwn : HostMethod(MessageQueries.MESSAGE, "boolean isSelf()")
 
     /** Shows the days of a streak in the list of chats; the second argument is the chat, the third what it shows. */
