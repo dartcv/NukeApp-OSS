@@ -82,8 +82,8 @@ object FeedQueries {
     })
 
     /** What the panel after a long press on a video shows. There are two equal copies, for two ways to build the panel. */
-    object PanelContent : MethodsQuery(version = 1, count = 1..4, find = {
-        matcher { usingStrings("ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
+    object PanelContent : MethodsQuery(version = 2, count = 1..4, find = {
+        matcher { printsAs("ConfigModuleRepoResult", "ConfigModuleRepoResult(resultType=", ", modules=", ", dataVersion=") }
     })
 
     /** The player goes on to another video, the first argument. */

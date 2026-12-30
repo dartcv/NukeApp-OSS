@@ -6,6 +6,7 @@ import org.luckypray.dexkit.query.matchers.AnnotationMatcher
 import org.luckypray.dexkit.query.matchers.AnnotationsMatcher
 import org.luckypray.dexkit.query.matchers.ClassMatcher
 import org.luckypray.dexkit.query.matchers.FieldMatcher
+import org.luckypray.dexkit.query.matchers.MethodMatcher
 
 internal const val AWEME = "com.ss.android.ugc.aweme.feed.model.Aweme"
 
@@ -20,4 +21,17 @@ private fun annotation(value: String, element: String?, match: StringMatchType =
     val matcher = AnnotationElementMatcher.create()
     if (element != null) matcher.name(element)
     return AnnotationsMatcher.create().add(AnnotationMatcher.create().addElement(matcher.stringValue(value, match)))
+}
+
+/**
+ * The method that prints a data class: its toString with [texts], or since Douyin 41.7.0, where toString is inherited, the
+ * one that lists the class's simple [name] and its values.
+ */
+internal fun MethodMatcher.printsAs(name: String, vararg texts: String): MethodMatcher = apply {
+    addAnyOf { usingStrings(*texts) }
+    addAnyOf {
+        this.name = "getObjects"
+        paramCount = 0
+        usingEqStrings(name)
+    }
 }
