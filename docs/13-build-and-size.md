@@ -8,9 +8,9 @@
 |---|---|
 | Gradle 运行环境 | JDK 21 |
 | Gradle | 9.8.2（wrapper） |
-| AGP | 9.1.1 |
-| Kotlin | 2.4.21 |
-| KSP | 2.3.14 |
+| AGP | 9.5.3 |
+| Kotlin | 2.5.0 |
+| KSP | 2.3.15 |
 | compileSdk / targetSdk | 37（跟随当前稳定 SDK 调整） |
 | minSdk | 27 |
 | NDK | 29.0.14206865（r29 正式版） |
