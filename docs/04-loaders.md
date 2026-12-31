@@ -16,7 +16,7 @@
 | 原生库（DexKit） | `System.loadLibrary`，依赖框架为模块 ClassLoader 设置的库路径；能否直接从 APK 内加载取决于待实测 Q4 的打包方式 | 同左；压缩打包时可改用 `moduleApplicationInfo.nativeLibraryDir` 下的绝对路径 | 原生层解出到 `code_cache`，Java 侧以绝对路径 `System.load` |
 | 系统要求 | 取决于框架 | 取决于框架 | API 27+，仅 `arm64-v8a` |
 
-框架 API 只以 `compileOnly` 出现在 `:core:loader`：`de.robv.android.xposed:api:82`、`io.github.libxposed:api:102.0.0`。XP82 的类型只出现在 XP82 入口与后端，libxposed 的类型只出现在 API 102 入口与后端；API 102 路径不得回落到旧 API。
+框架 API 只以 `compileOnly` 声明，只有 `:core:loader` 的代码使用它们：`de.robv.android.xposed:api:82`、`io.github.libxposed:api:102.0.0`。`:app` 的声明只供 R8 使用（见 13）。XP82 的类型只出现在 XP82 入口与后端，libxposed 的类型只出现在 API 102 入口与后端；API 102 路径不得回落到旧 API。
 
 ## 2. 入口元数据
 
@@ -266,4 +266,4 @@ APK 根目录包含：`module.prop`、`customize.sh`、`META-INF/com/google/andr
 - 每种入口单独上机冒烟：入口回调、仲裁、HookService 的 before/after/replace（XP82 以外再测 intercept）、卸载语义。用一个可控的测试应用作为作用域。
 - 同时启用 LSPosed 与 Zygisk，确认只有一个拥有者，且另一个入口安静退出。
 - Zygisk：检查启动记录各阶段；抖音在排除列表时的表现；`code_cache` 中旧摘要目录被清理。
-- `checkApkContents`：入口类存在于 dex、元数据与 `HostScope` 一致、框架 API 类没有被打包（见 13）。
+- `checkApkContents`：入口类存在于 dex、元数据与 `HostScope` 一致、对框架的 Hook 调用还在、框架 API 类没有被打包（见 13）。

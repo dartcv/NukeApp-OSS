@@ -53,6 +53,11 @@ class DexClassesTest {
         assertEquals(emptyList<String>(), DexClasses.read(fakeDex("Lnk/a;", "Lx/I;", methods = 0)).first().virtualMethods)
     }
 
+    @Test fun readsReferencesToMethods() {
+        assertEquals(setOf("Lnk/a;.Lcom/ss/Callback;"), DexClasses.methodReferences(fakeDex("Lnk/a;", "Lcom/ss/Callback;", methods = 1)))
+        assertEquals(emptySet<String>(), DexClasses.methodReferences(fakeDex("Lnk/a;")))
+    }
+
     @Test fun emptyDexHasNoClasses() = assertEquals(emptyList<String>(), DexClasses.definedClasses(fakeDex()))
     @Test fun rejectsNonDex() { assertThrows(IllegalArgumentException::class.java) { DexClasses.definedClasses(ByteArray(0x70)) } }
 }

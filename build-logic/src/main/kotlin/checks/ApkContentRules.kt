@@ -46,6 +46,10 @@ object ApkContentRules {
         if (missing.isEmpty()) null else "$type lacks $missing, which native code looks up"
     }
 
+    /** R8 drops calls that it believes cannot be reached; the entries then load and fail inside Douyin. */
+    fun missingFrameworkCalls(references: Set<String>): List<String> =
+        (EntryMetadata.FRAMEWORK_CALLS - references).map { "The dex never calls $it, which a Hook backend needs" }
+
     /** Entry metadata files must match what [EntryMetadata] renders, and the classes they name must be in the dex. */
     fun entryViolations(
         entryNames: List<String>,

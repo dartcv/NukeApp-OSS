@@ -60,6 +60,12 @@ class ApkContentRulesTest {
         assertTrue(ApkContentRules.missingNativeNames(classes.drop(1) + renamed).single().contains("bootstrap"))
     }
 
+    @Test fun callsToTheFrameworksMustStay() {
+        val calls = EntryMetadata.FRAMEWORK_CALLS.toSet()
+        assertEquals(emptyList<String>(), ApkContentRules.missingFrameworkCalls(calls + "Lnk/a;.b"))
+        assertTrue(ApkContentRules.missingFrameworkCalls(calls - calls.last()).single().contains(calls.last()))
+    }
+
     @Test fun missingBuildIdFails() {
         val files = metadataFiles() - BuildId.ASSET
         assertTrue(ApkContentRules.entryViolations(files.keys.toList(), files, entryClasses, scope).single().contains("build-id"))

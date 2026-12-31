@@ -51,8 +51,7 @@ class Libxposed102Backend(private val framework: XposedInterface) : HookBackend 
 
     override fun deoptimize(target: Executable): Boolean = framework.deoptimize(target)
 
-    // Named rather than a lambda: R8 cannot see the compileOnly Hooker interface and would strip the override.
-    // Kept whole by app/proguard-rules.pro.
+    // Named rather than a lambda, so that app/proguard-rules.pro can keep it whole.
     internal class Hooker(private val target: Executable, private val callbacks: BackendCallbacks) : XposedInterface.Hooker {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             check(chain.executable == target) { "Hooker for $target received ${chain.executable}" }

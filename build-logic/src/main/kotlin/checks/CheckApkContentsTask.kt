@@ -37,6 +37,7 @@ abstract class CheckApkContentsTask : DefaultTask() {
         val apk = singleApk(artifactsLoader.get(), apkFolder)
         val entryNames = mutableListOf<String>()
         val classes = mutableListOf<DexClass>()
+        val references = mutableSetOf<String>()
         val textEntries = mutableMapOf<String, String>()
         val scope = EntryMetadata.parseHostScope(hostScopeFile.get().asFile.readText())
         val metadataPaths = EntryMetadata.apkFiles(scope).keys + BuildId.ASSET
@@ -47,7 +48,9 @@ abstract class CheckApkContentsTask : DefaultTask() {
                     textEntries[entry.name] = zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
                 }
                 if (DEX.matches(entry.name)) {
-                    classes += DexClasses.read(zip.getInputStream(entry).use { it.readBytes() })
+                    val dex = zip.getInputStream(entry).use { it.readBytes() }
+                    classes += DexClasses.read(dex)
+                    references += DexClasses.methodReferences(dex)
                 }
             }
         }
@@ -55,6 +58,7 @@ abstract class CheckApkContentsTask : DefaultTask() {
         val names = classes.map { it.name }
         val violations = ApkContentRules.violations(entryNames, names, hostPrefixes) +
             ApkContentRules.missingNativeNames(classes) +
+            ApkContentRules.missingFrameworkCalls(references) +
             ApkContentRules.entryViolations(entryNames, textEntries, names, scope) +
             ApkContentRules.manifestViolations(mergedManifest.get().asFile.readText())
         if (violations.isNotEmpty()) {

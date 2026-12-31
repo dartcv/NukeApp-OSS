@@ -30,7 +30,7 @@
 | 类别 | 允许 |
 |---|---|
 | 运行时（进入 APK） | Kotlin 标准库；DexKit（含 `libdexkit.so`）；Silk-Codec-Android（含 `libsilk_codec.so`，只有“评论区发语音替换”使用）；libxposed service（含 interface；仅 `:app`，模块自身 App 用它读取激活状态，不在抖音里使用） |
-| compileOnly | Xposed API 82 与 libxposed API 102（仅 `:core:loader`）；`org.json:json`（纯 JVM 模块编译用，运行时由 Android 提供） |
+| compileOnly | Xposed API 82 与 libxposed API 102（`:core:loader` 编译用，`:app` 只供 R8 用）；`org.json:json`（纯 JVM 模块编译用，运行时由 Android 提供） |
 | 构建期 | KSP API；Rust 工具链；Node 与 Vite 工具链 |
 | 测试 | JUnit；`com.vaadin.external.google:android-json`（与 Android 行为一致的 org.json，用于 JVM 测试）；`symbol-processing-aa-embeddable` 与 `symbol-processing-common-deps`（KSP 夹具测试） |
 | 网页运行时（进入网页包） | `react`、`react-dom` |
@@ -83,6 +83,8 @@ kotlin {
 
 R8 规则在 `app/proguard-rules.pro`（每条的理由写在文件里），只保留框架、反射和原生代码按名字查找的入口。其余类改名并移入 `nk` 包，`Log.v`、`Log.d` 被删除。
 
+R8 必须看得到框架 API，所以 `:app` 以 `compileOnly` 声明它们，规则里也不写 `-dontwarn`：缺类时构建应当失败。0.2.0 缺了这些类，R8 把传给 API 102 后端的框架对象当成 null，删掉了后面的调用，模块在 `onPackageReady` 里崩溃，而 debug 包一切正常。
+
 堆栈保留行号，源文件名统一换成 `nk`。每次 `assembleRelease` 把 mapping 存为 `mapping/<build id>.txt.gz`（不提交）；build id 写在日志与诊断报告里，用它找到对应的 mapping，再用 Android SDK 的 `retrace` 还原堆栈。发布时要保存好这个文件，丢了就无法还原。
 
 注册表、编解码器、Schema 都是 KSP 生成的直接引用，没有反射查找，所以不需要为它们写 keep 规则。
@@ -109,7 +111,7 @@ R8 规则在 `app/proguard-rules.pro`（每条的理由写在文件里），只�
 | KSP 编译期校验 | ID 唯一、依赖存在且无环、契约与处理器一一对应（见 [02](02-project-structure.md#4-ksp-生成物与跨模块聚合)） |
 | `checkBoundaries` | 模块依赖符合规则表；源码 import 不越界（见 02） |
 | `checkStrings` | 各语言键一致、占位符一致、派生键齐全、无硬编码中文（见 [03](03-i18n.md#9-校验checkstrings)） |
-| `checkApkContents` | 入口类在 dex 中；`java_init.list`、`scope.list`、`xposedscope`、根目录 `module.prop` 与 `HostScope` 和版本号一致；Magisk 安装文件齐全；`.so` 存在且 16 KiB 对齐；没有抖音的类、框架 API 类、被禁止的依赖与 Kotlin 残留资源 |
+| `checkApkContents` | 入口类在 dex 中；dex 仍调用两种框架的 Hook 接口；`java_init.list`、`scope.list`、`xposedscope`、根目录 `module.prop` 与 `HostScope` 和版本号一致；Magisk 安装文件齐全；`.so` 存在且 16 KiB 对齐；没有抖音的类、框架 API 类、被禁止的依赖与 Kotlin 残留资源 |
 | `checkApkSize` | 体积预算 |
 | `:ui:webTest` | 网页的单元测试（vitest） |
 | `:ui:webBuild` | 类型检查（`tsc --noEmit`）与打包；构建 APK 时运行 |

@@ -24,8 +24,7 @@ object DexClasses {
     fun definedClasses(dex: ByteArray): List<String> = read(dex).map { it.name }
 
     fun read(dex: ByteArray): List<DexClass> {
-        require(dex.size >= 0x70 && dex.copyOfRange(0, 4).contentEquals(MAGIC)) { "Not a dex file" }
-        val buf = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = open(dex)
         val stringIdsOff = buf.getInt(0x3C)
         val typeIdsOff = buf.getInt(0x44)
         val classDefsSize = buf.getInt(0x60)
@@ -45,6 +44,24 @@ object DexClasses {
                 names(virtual), names(direct),
             )
         }
+    }
+
+    /** Every method that code in [dex] names, its own and those of others, such as "Lnk/a;.b". */
+    fun methodReferences(dex: ByteArray): Set<String> {
+        val buf = open(dex)
+        val typeIdsOff = buf.getInt(0x44)
+        val methodIdsOff = buf.getInt(0x5C)
+        fun string(index: Int) = readString(dex, buf.getInt(buf.getInt(0x3C) + 4 * index))
+        return (0 until buf.getInt(0x58)).mapTo(mutableSetOf()) { i ->
+            val method = methodIdsOff + 8 * i
+            val type = buf.getShort(method).toInt() and 0xFFFF
+            "${string(buf.getInt(typeIdsOff + 4 * type))}.${string(buf.getInt(method + 4))}"
+        }
+    }
+
+    private fun open(dex: ByteArray): ByteBuffer {
+        require(dex.size >= 0x70 && dex.copyOfRange(0, 4).contentEquals(MAGIC)) { "Not a dex file" }
+        return ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
     }
 
     /** Method indexes from class_data_item: four counts, then fields, direct methods and virtual methods. */

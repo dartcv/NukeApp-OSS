@@ -22,6 +22,13 @@ object EntryMetadata {
         "io.github.nuke.oss.loader.SignatureGuard" to listOf("verify"),
     )
 
+    /** What the backends cannot hook without, as [DexClasses.methodReferences] writes it. */
+    val FRAMEWORK_CALLS: List<String> = listOf(
+        "Lde/robv/android/xposed/XposedBridge;.hookMethod",
+        "Lio/github/libxposed/api/XposedInterface\$HookBuilder;.intercept",
+        "Lio/github/libxposed/api/XposedInterface\$HookHandle;.unhook",
+    )
+
     /** No spaces: native/zygisk/src/scope.rs splits the same text at its commas. */
     private val PROCESS_PREFIX = Regex("[A-Za-z0-9_]+")
 

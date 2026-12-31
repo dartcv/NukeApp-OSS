@@ -107,6 +107,9 @@ dependencies {
     implementation(project(":mcp"))
     implementation(project(":ui"))
     implementation(libs.libxposed.service)
+    // For R8 only, which takes an object of a class it cannot see for null and drops the calls on it.
+    compileOnly(libs.xposed.api)
+    compileOnly(libs.libxposed.api)
     // android.jar's org.json is an empty stub in unit tests; the device provides the real one.
     testImplementation(libs.json)
 }

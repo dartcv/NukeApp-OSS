@@ -102,7 +102,7 @@ NukeApp-OSS/
 - `:feature` 不得依赖 `:capability:impl`、`:capability:runtime`、`:core:loader`、`:mcp`、`:ui`。功能之间也不得互相引用。
 - `:capability:impl` 只实现 `:capability:api` 的 `spi` 包，不依赖 `:capability:runtime`；处理器需要的宿主对象由生成的工厂经构造器注入（见 [05](05-capability.md#8-处理器)）。
 - `:mcp`、`:ui` 不得依赖 `:capability:impl`、`:feature`。
-- 只有 `:core:loader` 引用 `de.robv.android.xposed.*` 与 `io.github.libxposed.*`；`:app` 的编译类路径里也不出现它们。
+- 只有 `:core:loader` 引用 `de.robv.android.xposed.*` 与 `io.github.libxposed.*`。`:app` 也以 `compileOnly` 声明它们，只为让 R8 看到这些类（docs/13 第 3 节），代码里不得 import。
 - 只有 `:app` 依赖 `:capability:runtime` 并完成组装。
 - 只有 `:capability:impl` 使用协议层。
 - 纯 JVM 模块（`:core:runtime`、`:protocol:codec`、`:capability:api`、`:capability:runtime`、`:mcp`）不得引用 `android.*`（编译器即可保证）。

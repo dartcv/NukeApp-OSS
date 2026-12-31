@@ -21,7 +21,12 @@ class BoundaryRulesTest {
     @Test fun frameworkApisOnlyCompileOnlyInLoader() {
         assertEquals(emptyList<String>(), deps(":core:loader", dep("compileOnly", "de.robv.android.xposed:api"), dep("compileOnly", "io.github.libxposed:api")))
         assertEquals(1, deps(":core:loader", dep("implementation", "io.github.libxposed:api")).size)
-        assertEquals(1, deps(":app", dep("compileOnly", "de.robv.android.xposed:api")).size)
+        assertEquals(1, deps(":feature", dep("compileOnly", "de.robv.android.xposed:api")).size)
+    }
+
+    @Test fun theAppHasTheFrameworkApisForR8Only() {
+        assertEquals(emptyList<String>(), deps(":app", dep("compileOnly", "de.robv.android.xposed:api"), dep("compileOnly", "io.github.libxposed:api")))
+        assertEquals(1, BoundaryRules.importViolations(":app", host, "A.kt", "import io.github.libxposed.api.XposedModule\n").size)
     }
 
     @Test fun onlyTheAppMayUseTheServiceOfAFramework() {

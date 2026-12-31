@@ -54,7 +54,8 @@ object BoundaryRules {
             } else if (target == SERVICE) {
                 if (module != APP) violations += "$module must not depend on $target (${dep.configuration}); only $APP may"
             } else if (target.substringBefore(':') in FRAMEWORK_GROUPS) {
-                if (module != LOADER) {
+                // :app compiles nothing against them, which importViolations sees to; R8 needs them there.
+                if (module != LOADER && module != APP) {
                     violations += "$module must not depend on framework API $target (${dep.configuration}); only $LOADER may"
                 } else if (dep.configuration != "compileOnly") {
                     violations += "$module depends on framework API $target through ${dep.configuration}; it may only be compileOnly"

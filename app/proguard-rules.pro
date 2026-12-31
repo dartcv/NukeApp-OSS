@@ -1,8 +1,6 @@
 -repackageclasses 'nk'
 -allowaccessmodification
-# The framework APIs are compileOnly.
--dontwarn de.robv.android.xposed.**
--dontwarn io.github.libxposed.**
+# No -dontwarn for the framework APIs: R8 has to see them (:app has them as compileOnly), and must fail when it does not.
 
 # Loader entries are named by the entry metadata; the profile is loaded by name from :core:loader.
 -keep class io.github.nuke.oss.loader.xposed82.Xposed82Entry { <init>(); public *; }
@@ -14,7 +12,7 @@
 -keep class io.github.nuke.oss.backend.lsplant.JniLsplantDriver { native <methods>; }
 -keep class io.github.nuke.oss.backend.lsplant.LsplantBridge { public java.lang.Object invoke(java.lang.Object[]); }
 -keep class io.github.nuke.oss.assembly.ApplicationLoaderProfile { <init>(); }
-# R8 cannot see the compileOnly framework types these extend, so it would strip their overrides.
+# Called by the frameworks alone.
 -keep class io.github.nuke.oss.backend.xposed82.FrameworkXposed82Driver$MethodHook { *; }
 -keep class io.github.nuke.oss.backend.libxposed102.Libxposed102Backend$Hooker { *; }
 # native/guard/src/jni.rs exports the method under this name.
