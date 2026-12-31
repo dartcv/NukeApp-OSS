@@ -23,7 +23,9 @@ function dim(by: 1 | -1) {
  * `behind` hides it, with its state, while another one stands in for it.
  */
 export function Dialog({ title, onClose, actions, keep, behind, children }: {
-  title: string; onClose(): void; actions: Action[]; keep?: boolean; behind?: boolean; children?: ReactNode;
+  title: string; onClose(): void; actions: Action[]; keep?: boolean; behind?: boolean;
+  /** As a function it gets what closes the dialog. */
+  children?: ReactNode | ((leave: () => void) => ReactNode);
 }) {
   const [leaving, leave] = useLeave(onClose, 150);
   const [busy, setBusy] = useState(false);
@@ -49,7 +51,7 @@ export function Dialog({ title, onClose, actions, keep, behind, children }: {
     <div className="nk-scrim" data-leaving={leaving || undefined} data-behind={behind || undefined} onClick={(e) => !keep && e.target === e.currentTarget && leave()}>
       <div className="nk-dialog" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <h2>{title}</h2>
-        <div className="nk-body">{children}</div>
+        <div className="nk-body">{typeof children === "function" ? children(leave) : children}</div>
         <div className="nk-actions">
           {actions.map((a) => <Button key={a.text} tone={a.tone} disabled={a.disabled || busy} onClick={() => void run(a)}>{a.text}</Button>)}
         </div>

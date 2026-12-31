@@ -1,20 +1,17 @@
 package io.github.nuke.oss.assembly
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Application
-import android.content.res.Configuration
 import android.os.Bundle
+import io.github.nuke.oss.feature.api.DialogButton
+import io.github.nuke.oss.feature.api.DialogContent
 import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
+import io.github.nuke.oss.ui.UiEnvironment
+import io.github.nuke.oss.ui.show
 
-/** Shows a [ScanNotice] as a system dialog inside the host. A failure here must not reach the host. */
-internal class ScanDialog(
-    private val restart: (Activity) -> Unit,
-    /** The way to the settings page; null while there is none. */
-    private val settings: () -> ((Activity) -> Unit)?,
-    private val onFailure: (Throwable) -> Unit,
-) : Application.ActivityLifecycleCallbacks {
+/** Shows a [ScanNotice] inside the host. A failure here must not reach the host. */
+internal class ScanDialog(private val environment: () -> UiEnvironment, private val onFailure: (Throwable) -> Unit) : Application.ActivityLifecycleCallbacks {
     private val notice = ScanNotice<Activity>({ !it.isFinishing && !it.isDestroyed }, ::show)
 
     /** Main thread. */
@@ -29,21 +26,18 @@ internal class ScanDialog(
     override fun onActivityDestroyed(activity: Activity) = Unit
 
     private fun show(activity: Activity, content: ScanNotice.Content) {
-        val night = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val theme = if (night) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
         val result = if (content.failed == 0) Strings.get(R.string.scan_all_found) else Strings.get(R.string.scan_some_missing, content.failed)
-        val builder = AlertDialog.Builder(activity, theme).setTitle(Strings.get(R.string.scan_title))
+        val environment = environment()
+        val buttons = ArrayList<DialogButton>()
+        environment.open?.let { open -> buttons += DialogButton(Strings.get(R.string.scan_settings)) { if (!activity.isFinishing) open(activity) } }
         if (content.restart) {
-            builder.setMessage(result + "\n\n" + Strings.get(R.string.scan_restart_needed))
-                .setPositiveButton(Strings.get(R.string.scan_restart)) { _, _ -> contained { restart(activity) } }
-                .setNegativeButton(Strings.get(R.string.scan_later), null)
+            buttons += DialogButton(Strings.get(R.string.scan_later))
+            buttons += DialogButton(Strings.get(R.string.scan_restart), isMain = true) { environment.restart(activity) }
         } else {
-            builder.setMessage(result).setPositiveButton(Strings.get(R.string.scan_ok), null)
+            buttons += DialogButton(Strings.get(R.string.scan_ok), isMain = true)
         }
-        settings()?.let { open ->
-            builder.setNeutralButton(Strings.get(R.string.scan_settings)) { _, _ -> contained { if (!activity.isFinishing) open(activity) } }
-        }
-        builder.show()
+        val text = if (content.restart) result + "\n\n" + Strings.get(R.string.scan_restart_needed) else result
+        environment.show(activity, DialogContent(Strings.get(R.string.scan_title), text, buttons = buttons), ::contained) {}
     }
 
     private fun contained(action: () -> Unit) {

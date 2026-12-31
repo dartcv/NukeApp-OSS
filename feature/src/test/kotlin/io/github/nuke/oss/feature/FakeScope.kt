@@ -1,7 +1,6 @@
 package io.github.nuke.oss.feature
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.res.Resources
 import io.github.nuke.oss.capability.Capability
 import io.github.nuke.oss.capability.Event
@@ -10,11 +9,13 @@ import io.github.nuke.oss.capability.client.CallOptions
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.CapabilityClient
 import io.github.nuke.oss.capability.client.EventSubscription
+import io.github.nuke.oss.feature.api.DialogContent
 import io.github.nuke.oss.feature.api.FeatureConfig
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureEvents
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.FeatureUi
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.i18n.Strings
@@ -62,6 +63,11 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
     var answer: (Capability<*, *>, Any) -> CapResult<Any> = { capability, _ -> throw UnsupportedOperationException("$capability") }
     val asked = ArrayList<Any>()
     val toasts = ArrayList<String>()
+
+    /** Whether there is an Activity to show them on. */
+    var showsDialogs = false
+    val dialogs = ArrayList<DialogContent>()
+    val dialogTexts = ArrayList<String>()
 
     /** Work for later with its delay in ms; [runPosted] runs it. */
     val posted = ArrayList<Pair<Long, () -> Unit>>()
@@ -139,7 +145,14 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
 
         /** There are no resources here: only what the string is filled with. */
         override fun toast(id: Int, vararg args: Any) = toast(args.joinToString())
-        override fun <D : Dialog> show(onDismiss: () -> Unit, create: (Activity) -> D): D? = null
+        override fun dialog(create: () -> DialogContent): OpenDialog? {
+            if (!showsDialogs) return null
+            dialogs += create()
+            return object : OpenDialog {
+                override fun setText(text: String) = Unit.also { dialogTexts += text }
+                override fun close() = Unit
+            }
+        }
         override fun onActivity(change: (Activity, Boolean) -> Unit) = Unit.also { fronts += change }
     }
     override val folder: File by lazy { Files.createTempDirectory("feature").toFile().apply { deleteOnExit() } }

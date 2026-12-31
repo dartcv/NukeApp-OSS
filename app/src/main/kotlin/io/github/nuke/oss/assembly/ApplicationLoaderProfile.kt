@@ -190,7 +190,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     recorder.contained("system.boot_marker", Unit) { guard.finish() }
                     recorder.contained("system.restart", Unit) { HostRestart.restart(it) }
                 }
-                val dialog = ScanDialog(restart, { UiEnvironment.current?.open }) {
+                val dialog = ScanDialog({ checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } }) {
                     recorder.record(OwnerType.SYSTEM, "system.init", FailurePhase.STARTUP, it)
                     Log.e("scan_notice_failed", it)
                 }

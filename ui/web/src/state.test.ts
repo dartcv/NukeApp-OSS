@@ -23,6 +23,7 @@ const take = (id: string) => {
 };
 
 let pick: () => Promise<null>;
+let answer: (params: unknown) => Promise<null>;
 
 beforeEach(async () => {
   pick = async () => null;
@@ -33,6 +34,7 @@ beforeEach(async () => {
       if (method === "ui.init") return init();
       if (method === "ui.pickPicture") return pick();
       if (method === "ui.close") { closed++; return Promise.resolve(null); }
+      if (method === "ui.answer") return answer(params);
       return new Promise((resolve, reject) => calls.push({ id: params.id, input: params.input, resolve, reject }));
     },
     tell: (method: string, params: unknown) => told.push([method, params]),
@@ -246,6 +248,30 @@ test("the module's own app loads nothing from the host", async () => {
   take("app.open_host").reject(new BridgeFailure("NOT_FOUND", "x"));
   await opening;
   expect(store.get().notice).toMatchObject({ key: "web_host_missing" });
+});
+
+test("a dialog loads no more than the look, follows its text and gives one answer", async () => {
+  const dialog = { title: "T", text: "10", items: ["a"], limit: 0, sections: [], note: "", buttons: [] };
+  init = async () => ({ mode: "dialog", info: {}, language: "system", strings: {}, theme: "light", insets: {}, dialog });
+  const starting = store.start();
+  await settle();
+  take("module.settings.get").resolve({ accent: "#123456", hasBackground: true });
+  await starting;
+  expect(store.get()).toMatchObject({ phase: "ready", dialog, settings: { accent: "#123456" } });
+  listeners["ui.dialogText"]!({ text: "9" });
+  listeners["queries.changed"]!({});
+  await settle();
+  expect(store.get().dialog).toEqual({ ...dialog, text: "9" });
+  expect(calls).toEqual([]);
+  const answers: unknown[] = [];
+  answer = async (params) => (answers.push(params), null);
+  expect(await store.answer(null, [0])).toBe(true);
+  expect(answers).toEqual([{ button: null, chosen: [0] }]);
+  answer = async () => { throw new BridgeFailure("INTERNAL", "x"); };
+  expect(await store.answer(0, [])).toBe(false);
+  expect(store.get().notice).toMatchObject({ kind: "error" });
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([false, 1]);
 });
 
 test("leaving asks about a restart that is new, and only once", async () => {

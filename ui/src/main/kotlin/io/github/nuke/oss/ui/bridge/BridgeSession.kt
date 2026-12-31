@@ -23,6 +23,9 @@ interface UiHost {
     /** Starts Douyin again. */
     fun restart()
 
+    /** The user's answer to the dialog that the page shows: the place of a button, or null for the one item in [chosen]. */
+    fun answer(button: Int?, chosen: List<Int>)
+
     /** Theme and window insets, merged into the ui.init result. */
     fun environment(): JSONObject
 }
@@ -130,6 +133,10 @@ class BridgeSession(
                 host.pickPicture(side.coerceIn(1, MAX_PICTURE_SIDE))
             }
             "ui.restart" -> JSONObject.NULL.also { host.restart() }
+            "ui.answer" -> JSONObject.NULL.also {
+                val chosen = params.optJSONArray("chosen") ?: throw RpcError(INVALID_PARAMS, "chosen must be a list")
+                host.answer(params.opt("button") as? Int, List(chosen.length()) { chosen.opt(it) as? Int ?: throw RpcError(INVALID_PARAMS, "chosen must hold numbers") })
+            }
             "cap.list" -> backend.list()
             "cap.call" -> {
                 val input = params.opt("input") ?: JSONObject()

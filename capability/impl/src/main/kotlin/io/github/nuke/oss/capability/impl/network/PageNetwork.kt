@@ -39,9 +39,10 @@ internal class PageNetwork(private val queries: QueryResults, private val timeou
         }
         try {
             if (body == null) {
-                call(method, null, url, HashMap<String, String>(), callback, provider, true, false, NO_LIMIT)
+                // Douyin takes any Map here but casts it to this one.
+                call(method, null, url, LinkedHashMap<String, String>(), callback, provider, true, false, NO_LIMIT)
             } else {
-                call(method, null, url, hashMapOf("Content-Type" to JSON), JSON, body, callback, provider, true, false, NO_LIMIT)
+                call(method, null, url, linkedMapOf("Content-Type" to JSON), JSON, body, callback, provider, true, false, NO_LIMIT)
             }
         } catch (e: RuntimeException) {
             throw NetworkException("Douyin did not start the request: ${e.javaClass.name}", sent = true)
@@ -55,7 +56,7 @@ internal class PageNetwork(private val queries: QueryResults, private val timeou
         val post = queries.method(NetworkQueries.ServicePost)
         val newRetrofit = queries.method(NetworkQueries.NewRetrofit)
         val retrofit = if (newRetrofit.declaringClass.isInstance(provider)) {
-            val settings = hashMapOf("isCustomizedCookie" to false, "needAddCommonParams" to true)
+            val settings = linkedMapOf("isCustomizedCookie" to false, "needAddCommonParams" to true)
             // Douyin itself says no to the flag of newer versions.
             if (newRetrofit.parameterCount == 2) call(newRetrofit, provider, address, settings) else call(newRetrofit, provider, address, settings, false)
         } else {

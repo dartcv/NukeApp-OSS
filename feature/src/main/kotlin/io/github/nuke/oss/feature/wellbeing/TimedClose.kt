@@ -1,17 +1,18 @@
 package io.github.nuke.oss.feature.wellbeing
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Process
 import android.view.MotionEvent
+import io.github.nuke.oss.feature.api.DialogContent
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.feature.api.Pending
 import io.github.nuke.oss.feature.api.after
 import io.github.nuke.oss.feature.api.before
 import io.github.nuke.oss.feature.api.enumOption
 import io.github.nuke.oss.feature.api.intOption
-import io.github.nuke.oss.feature.common.dialogFor
+import io.github.nuke.oss.feature.common.cancel
 import io.github.nuke.oss.feature.common.retry
 import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
@@ -43,21 +44,20 @@ object TimedClose : FeatureEntry {
     private fun FeatureScope.watchTouches() {
         // Main thread.
         var wait: Pending? = null
-        var dialog: AlertDialog? = null
+        var dialog: OpenDialog? = null
         fun restart() {
             wait?.cancel()
-            dialog?.setOnCancelListener(null)
-            dialog?.dismiss()
+            dialog?.close()
             dialog = null
             wait = post(config[minutes] * 60_000L) {
                 fun count(left: Int) {
                     if (left == 0) return close()
-                    dialog?.setMessage(Strings.get(R.string.notice_timed_close, left))
+                    dialog?.setText(Strings.get(R.string.notice_timed_close, left))
                     wait = post(1000) { count(left - 1) }
                 }
-                dialog = ui.show {
-                    dialogFor(it).setTitle(Strings.get(R.string.feature_wellbeing_timed_close_title)).setMessage("")
-                        .setNegativeButton(android.R.string.cancel) { _, _ -> post { restart() } }.setOnCancelListener { post { restart() } }.create()
+                dialog = ui.dialog {
+                    val text = Strings.get(R.string.notice_timed_close, WARNING_S)
+                    DialogContent(Strings.get(R.string.feature_wellbeing_timed_close_title), text, buttons = listOf(cancel()), onCancel = ::restart)
                 }
                 count(WARNING_S)
             }

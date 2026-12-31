@@ -1,6 +1,8 @@
 package io.github.nuke.oss.feature.api.runtime
 
 import android.app.Activity
+import io.github.nuke.oss.feature.api.DialogContent
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.host.ui.Screen
 import java.io.File
 
@@ -14,5 +16,6 @@ object NoSurroundings : Surroundings {
     }
 
     override fun folder(id: String): File = throw UnsupportedOperationException()
+    override fun dialog(activity: Activity, content: DialogContent, run: (() -> Unit) -> Unit, onGone: () -> Unit): OpenDialog = throw UnsupportedOperationException()
     override fun background(action: () -> Unit) = Unit
 }

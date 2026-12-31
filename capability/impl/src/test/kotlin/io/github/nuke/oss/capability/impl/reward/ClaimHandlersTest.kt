@@ -71,6 +71,15 @@ class ClaimHandlersTest {
         assertEquals("a task claims those inside it", listOf("in"), claims.map { it.getString("task_id") })
     }
 
+    @Test fun lockedTasksAreLeftAlone() {
+        fun locked(task: String, value: String) = task.dropLast(1) + ""","lock_info":{"locked":$value}}"""
+        val list = listOf(locked(task("a"), "true"), locked(task("b", tap = 1, inside = "[${task("in")}]"), "1"), locked(task("c"), "false"), task("d").dropLast(1) + ""","lock_info":null}""")
+        val answer = network.answer
+        network.answer = { path, body -> if (body == null && "700" in path) """{"status_code":0,"new_task_list":$list}""" else answer(path, body) }
+        sparks(ClaimRequest(friend("7")))
+        assertEquals(listOf("c", "d"), claims.map { it.getString("task_id") })
+    }
+
     @Test fun whatAClaimFinishedToo() {
         claim = {
             open["700"]!!.clear()

@@ -2,6 +2,7 @@ import { Component, type ReactNode, StrictMode, useEffect, useMemo, useState, us
 import { createRoot } from "react-dom/client";
 import type { Bridge } from "./bridge/client";
 import { AppContext, useApp } from "./context";
+import { Question } from "./components/Question";
 import { Restart } from "./components/Restart";
 import { Welcome } from "./components/Welcome";
 import { translator } from "./i18n/i18n";
@@ -25,6 +26,7 @@ function Shell() {
   // Decided when the page opens: clearing the data does not bring it up at once.
   const [welcome, setWelcome] = useState(state.settings?.welcomed === false);
   if (state.mode === "standalone") return <Standalone />;
+  if (state.dialog) return <Question dialog={state.dialog} />;
   const welcomed = () => {
     setWelcome(false);
     void store.setSettings({ welcomed: true });

@@ -18,12 +18,26 @@ export interface ModuleInfo {
 }
 
 export interface InitResult {
-  mode: "host" | "standalone";
+  mode: "host" | "standalone" | "dialog";
   info: ModuleInfo;
   language: Language;
   strings: Record<string, string>;
   theme: Theme;
   insets: Partial<Insets>;
+  /** What the page shows as a dialog; there in that mode only. */
+  dialog?: DialogContent;
+}
+
+/** With items the answer is one of them, or up to `limit` when that is not 0. */
+export interface DialogContent {
+  title: string;
+  text: string;
+  items: string[];
+  limit: number;
+  /** Rows are a label and a value. */
+  sections: { title: string; rows: [string, string][] }[];
+  note: string;
+  buttons: { text: string; main: boolean }[];
 }
 
 export type Language = "system" | "zh-Hans" | "zh-Hant" | "en";
@@ -242,8 +256,10 @@ export interface Methods {
   "ui.pickPicture": [{ side: number }, null];
   /** Starts Douyin again, so the page is gone after it. */
   "ui.restart": [Empty, null];
+  /** The answer to the dialog: the place of a button, or null for a tap on the one item in `chosen`. */
+  "ui.answer": [{ button: number | null; chosen: number[] }, null];
   "cap.list": [Empty, { id: string; effect: "READ" | "WRITE" }[]];
   "cap.call": [{ id: string; input: unknown }, unknown];
 }
 
-export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "i18n.changed" | "config.changed" | "queries.changed" | "status.changed";
+export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "ui.dialogText" | "i18n.changed" | "config.changed" | "queries.changed" | "status.changed";
