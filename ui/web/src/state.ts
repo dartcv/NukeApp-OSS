@@ -55,6 +55,9 @@ function coalesced(action: () => Promise<void>): () => void {
   };
 }
 
+/** What the user set for a feature, to compare. */
+const chosen = (f: Feature) => JSON.stringify([f.enabled, f.options.map((o) => o.value)]);
+
 /** The page's state. Changes to a feature show at once, run one after another and end with what is stored. */
 export class Store {
   private state: AppState = {
@@ -68,6 +71,8 @@ export class Store {
   private readonly layers: (() => void)[] = [];
   /** What waited for a restart when the page opened; the user knows about that. */
   private waiting = new Set<string>();
+  /** The switches and options of the features when the page opened, by id. */
+  private opened = new Map<string, string>();
 
   constructor(private readonly bridge: Bridge) {}
 
@@ -110,6 +115,7 @@ export class Store {
     if (this.state.mode === "host") {
       await this.reload();
       this.waiting = this.waitingNow();
+      this.opened = new Map(this.state.features?.map((f) => [f.id, chosen(f)]));
     } else if (this.state.dialog) await this.attempt(() => this.loadSettings());
     else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
     this.set({ phase: "ready" });
@@ -478,10 +484,14 @@ export class Store {
     void Promise.race([all, new Promise((done) => setTimeout(done, 1000))]).then(then);
   }
 
-  /** Closes the page. If something that was changed here needs a restart, it asks about that first, once. */
+  /**
+   * Closes the page. If a feature is not set as it was when the page opened, or something new waits for a restart, it asks
+   * about a restart first, once. Every feature counts: also one that starts at once may not reach what Douyin shows already.
+   */
   close = () => this.saved(() => {
+    const changed = this.state.features?.some((f) => this.opened.has(f.id) && this.opened.get(f.id) !== chosen(f));
     const fresh = [...this.waitingNow()].some((id) => !this.waiting.has(id));
-    if (fresh && !this.state.leaving) this.set({ leaving: true });
+    if ((changed || fresh) && !this.state.leaving) this.set({ leaving: true });
     else void this.bridge.call("ui.close", {}).catch(() => undefined);
   });
 

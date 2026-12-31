@@ -965,7 +965,7 @@
     <string name="web_channel">Telegram channel</string>
     <string name="web_restart">Restart Douyin</string>
     <string name="web_restart_confirm">Douyin closes and opens again. What you are editing there may be lost.</string>
-    <string name="web_restart_leaving">Some changes take effect after Douyin restarts. If it restarts now, what you are editing there may be lost.</string>
+    <string name="web_restart_leaving">Some changes may only take effect after Douyin restarts. If it restarts now, what you are editing there may be lost.</string>
     <string name="web_restart_failed">Douyin did not restart</string>
     <string name="web_later">Later</string>
     <string name="web_welcome">Welcome to NukeApp-OSS</string>

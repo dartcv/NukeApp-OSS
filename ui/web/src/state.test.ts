@@ -291,6 +291,46 @@ test("leaving asks about a restart that is new, and only once", async () => {
   expect(closed).toBe(2);
 });
 
+test("leaving asks after a change of an option, although nothing waits for a restart", async () => {
+  const option = (value: number) => feature().options.map((o) => ({ ...o, value }) as typeof o);
+  await ready();
+  store.setOption("misc.x", "count", 5);
+  await settle();
+  take("module.options.set").resolve(feature({ options: option(5) }));
+  await settle();
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([true, 0]);
+  store.close();
+  expect(closed).toBe(1);
+});
+
+test("a change that was taken back is none", async () => {
+  await ready();
+  for (const enabled of [true, false]) {
+    store.setEnabled("misc.x", enabled);
+    await settle();
+    take("module.features.set").resolve(feature({ enabled }));
+    await settle();
+  }
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([false, 1]);
+});
+
+test("the look needs no restart, and a change that was not stored neither", async () => {
+  await ready();
+  void store.setSettings({ theme: "dark" });
+  await settle();
+  take("module.settings.set").resolve({ language: "system", theme: "dark" });
+  store.setEnabled("misc.x", true);
+  await settle();
+  take("module.features.set").reject(new BridgeFailure("INTERNAL", "disk full"));
+  await settle();
+  take("module.features.list").resolve({ features: [feature()] });
+  await settle();
+  store.close();
+  expect([store.get().leaving, closed]).toEqual([false, 1]);
+});
+
 test("safe mode for the next start is worth the question, too", async () => {
   await ready();
   void store.setSafeMode(true);
@@ -429,9 +469,11 @@ test("closing waits for a save that is under way, but not for ever", async () =>
   store.setEnabled("misc.x", true);
   store.close();
   await settle();
-  expect(closed).toBe(0);
+  expect([store.get().leaving, closed]).toEqual([false, 0]);
   take("module.features.set").resolve(feature({ enabled: true }));
   await settle();
+  expect([store.get().leaving, closed]).toEqual([true, 0]);
+  store.close();
   expect(closed).toBe(1);
   store.setEnabled("misc.x", false);
   store.close();

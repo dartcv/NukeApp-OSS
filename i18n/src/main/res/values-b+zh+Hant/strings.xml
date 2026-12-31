@@ -964,7 +964,7 @@
     <string name="web_channel">Telegram頻道</string>
     <string name="web_restart">重新啟動抖音</string>
     <string name="web_restart_confirm">抖音會關閉並重新開啟，正在編輯的內容可能遺失。</string>
-    <string name="web_restart_leaving">有更改要在重新啟動抖音後才生效。現在重新啟動的話，正在編輯的內容可能遺失。</string>
+    <string name="web_restart_leaving">設定有改動，有些可能要重新啟動抖音後才生效。現在重新啟動的話，正在編輯的內容可能遺失。</string>
     <string name="web_restart_failed">抖音沒有重新啟動</string>
     <string name="web_later">稍後</string>
     <string name="web_welcome">歡迎使用NukeApp-OSS</string>
