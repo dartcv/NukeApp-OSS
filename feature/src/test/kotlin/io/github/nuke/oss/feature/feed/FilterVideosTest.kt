@@ -4,6 +4,9 @@ import io.github.nuke.oss.feature.FakeScope
 import io.github.nuke.oss.feature.api.Option
 import io.github.nuke.oss.feature.feed.FilterVideos.Kind
 import io.github.nuke.oss.query.defs.FeedQueries
+import io.github.nuke.oss.runtime.log.Log
+import io.github.nuke.oss.runtime.log.LogLevel
+import io.github.nuke.oss.runtime.log.LogSink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -30,11 +33,21 @@ class FilterVideosTest {
 
     private open class PanelBase {
         val pager = Pager()
+        fun showLoadMoreLoading() = Unit
+        fun showLoadMoreError(error: Exception) = Unit
     }
 
-    private class Host : PanelBase() {
+    private class Host(val eventType: String = "homepage_hot") : PanelBase() {
         var fallbackCurrent: Any? = null
         fun getCurrentAweme(): Any? = fallbackCurrent
+        fun refreshed(videos: List<*>?) = Unit
+        fun more(videos: List<*>?, hasMore: Boolean) = Unit
+        fun moreWithExtra(videos: List<*>?, hasMore: Boolean, extra: Int) = Unit
+    }
+
+    private class SiblingPanel(val eventType: String = "homepage_hot") : PanelBase()
+
+    private class MinimalHost {
         fun refreshed(videos: List<*>?) = Unit
         fun more(videos: List<*>?, hasMore: Boolean) = Unit
     }
@@ -82,6 +95,19 @@ class FilterVideosTest {
         ),
     ).install(FilterVideos)
     private val plain = Video("plain")
+
+    private data class LogEntry(val level: LogLevel, val message: String)
+
+    private fun captureLogs(block: (MutableList<LogEntry>) -> Unit) {
+        val captured = ArrayList<LogEntry>()
+        val previous = Log.sink
+        Log.sink = LogSink { level, message, _ -> captured += LogEntry(level, message) }
+        try {
+            block(captured)
+        } finally {
+            Log.sink = previous
+        }
+    }
 
     /** The names of what is left next to a video that no rule but one of those for plain videos can match. */
     private fun left(vararg videos: Video): List<String> {
@@ -335,5 +361,107 @@ class FilterVideosTest {
         val dupAd = Video("dup-ad", is_ads = true)
         val indices = FilterVideos.excludedIndices(listOf(dupAd, v1, dupAd), protectedThrough = 0) { (it as Video).is_ads }
         assertEquals(listOf(2), indices.toList())
+    }
+
+    @Test fun homeDiagnosticsTracePaginationAndLoopsAnonymously() {
+        captureLogs { logs ->
+            val diagScope = FakeScope(
+                mapOf(
+                    FeedQueries.ShowRefreshed to refreshed,
+                    FeedQueries.ShowMore to more,
+                    FeedQueries.PageSelected to select,
+                ),
+            ).install(FilterVideos)
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "home_pager_ready" in it.message })
+
+            val panel = Host()
+            val other = Host("homepage_follow")
+            val sibling = SiblingPanel()
+            val model = mutableListOf<Any?>(Video("private-one"), Video("private-ad-0", is_ads = true), Video("private-two"))
+            diagScope.call(refreshed, model, receiver = panel)
+            // Inherited load-more hooks on PanelBase are resolved via superclass traversal.
+            diagScope.call(PanelBase::class.java.getDeclaredMethod("showLoadMoreLoading"), receiver = panel)
+            // Sibling PanelBase subclasses with eventType="homepage_hot" must not hijack panel or clear history.
+            diagScope.call(PanelBase::class.java.getDeclaredMethod("showLoadMoreLoading"), receiver = sibling)
+            diagScope.call(PanelBase::class.java.getDeclaredMethod("showLoadMoreError", Exception::class.java), IllegalArgumentException("sibling-error"), receiver = sibling)
+            model.addAll(listOf(Video("private-ad", is_ads = true), Video("private-three")))
+            diagScope.call(more, model, true, receiver = panel)
+            // Retry with no new videos added to the mutated list reports delta=0; second repeat flags sameTailAgo=1.
+            diagScope.call(more, model, false, receiver = panel)
+            diagScope.call(more, model, false, receiver = panel)
+            diagScope.call(PanelBase::class.java.getDeclaredMethod("showLoadMoreError", Exception::class.java), IllegalStateException("private-error"), receiver = panel)
+
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "home_loading seq=1" in it.message })
+            assertEquals(1, logs.count { "home_loading" in it.message })
+            assertTrue(logs.none { "IllegalArgumentException" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "source=refresh hasMore=null in=3 kept=2 delta=null" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "source=more hasMore=true in=4 kept=3 delta=2 overlap=2/4 sameTailAgo=0 freshKept=1/3" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "hasMore=false in=3 kept=3 delta=0 overlap=3/3 sameTailAgo=0 freshKept=0/3" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "hasMore=false in=3 kept=3 delta=0 overlap=3/3 sameTailAgo=1 freshKept=0/3" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "home_error seq=4 type=IllegalStateException" in it.message })
+            // Routine tracing stays out of INFO so it does not crowd the 500-line diagnostics buffer.
+            assertTrue(logs.none { it.level >= LogLevel.INFO && "home_" in it.message })
+
+            val videos = List(3) { Video("private-$it") }
+            for (target in listOf(panel, other)) {
+                target.pager.adapter.videos = videos
+                diagScope.call(refreshed, ArrayList(videos), receiver = target)
+            }
+            repeat(6) {
+                other.pager.select(it % 3)
+                diagScope.call(select, it % 3, false, false, 0, receiver = other.pager)
+            }
+            assertTrue(logs.none { "home_repeat" in it.message })
+
+            // Sibling load-more mid-session must not disrupt home page-loop detection either.
+            diagScope.call(PanelBase::class.java.getDeclaredMethod("showLoadMoreLoading"), receiver = sibling)
+            repeat(6) {
+                panel.pager.select(it % 3)
+                diagScope.call(select, it % 3, false, false, 0, receiver = panel.pager)
+            }
+            assertEquals(1, logs.count { it.level == LogLevel.INFO && "home_repeat" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.INFO && "period=3 positions=0,1,2,0,1,2 size=3 sinceBatch=6" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.INFO && "home_ctx batch " in it.message })
+            assertTrue(logs.none { "private" in it.message })
+        }
+    }
+
+    @Test fun homeDiagnosticsReadsHasMoreFromOverloadsWithExtraParameters() {
+        captureLogs { logs ->
+            val moreExtra = Host::class.java.declaredMethods.single { it.name == "moreWithExtra" }
+            val diagScope = FakeScope(
+                mapOf(
+                    FeedQueries.ShowRefreshed to refreshed,
+                    FeedQueries.ShowMore to moreExtra,
+                    FeedQueries.PageSelected to select,
+                ),
+            ).install(FilterVideos)
+
+            val panel = Host()
+            val model = mutableListOf<Any?>(Video("v1"), Video("v2"))
+            diagScope.call(moreExtra, model, true, 42, receiver = panel)
+            assertTrue(logs.any { it.level == LogLevel.DEBUG && "source=more hasMore=true in=2 kept=2" in it.message })
+        }
+    }
+
+    @Test fun missingDiagnosticsHooksDegradeGracefullyWithoutBreakingFiltering() {
+        captureLogs { logs ->
+            val minRefreshed = MinimalHost::class.java.getDeclaredMethod("refreshed", List::class.java)
+            val minMore = MinimalHost::class.java.declaredMethods.single { it.name == "more" }
+            val minScope = FakeScope(
+                mapOf(
+                    FeedQueries.ShowRefreshed to minRefreshed,
+                    FeedQueries.ShowMore to minMore,
+                ),
+            ).install(FilterVideos)
+
+            assertTrue(logs.any { it.level == LogLevel.INFO && "home_unavailable stage=loading" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.INFO && "home_unavailable stage=error" in it.message })
+            assertTrue(logs.any { it.level == LogLevel.INFO && "home_unavailable stage=pager" in it.message })
+
+            val model = mutableListOf<Any?>(Video("ad", is_ads = true), Video("keep"))
+            minScope.call(minRefreshed, model, receiver = MinimalHost())
+            assertEquals(listOf("keep"), model.map { (it as Video).name })
+        }
     }
 }

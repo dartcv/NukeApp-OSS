@@ -69,17 +69,32 @@ object FilterVideos : FeatureEntry {
         val pagerSelect = if (isAvailable(FeedQueries.PageSelected)) queries.method(FeedQueries.PageSelected).apply { isAccessible = true } else null
         val pagerField = pagerSelect?.let { resolvePagerField(owner, it.declaringClass) }
         val activeVideo = ActiveVideoLocator(pagerField)
+        val trace = HomeFeedDiagnostics(owner)
+        trace.install(this, pagerSelect, pagerField)
 
         fun hookReceiver(target: Method, refresh: Boolean) {
             before(target) {
                 val items = args[0] as? List<*> ?: return@before
-                if (!hasActiveRule(config)) return@before
                 val protectedThrough = if (refresh) -1 else activeVideo.positionIn(receiver, items)
-                val removed = excludedIndices(items, protectedThrough) { isUnwanted(it, config, kindOf) }
-                if (removed.isEmpty()) return@before
-                val removedHead = if (!refresh && removed[0] == 0) items.firstOrNull() else null
-                val kept = removeExcluded(items, removed) { args[0] = it }
-                if (removedHead != null) preserveShrinkMark(removedHead, kept)
+                val removed = if (hasActiveRule(config)) {
+                    excludedIndices(items, protectedThrough) { isUnwanted(it, config, kindOf) }
+                } else {
+                    EMPTY_INDICES
+                }
+                val original: List<*>
+                val kept: List<*>
+                if (removed.isEmpty()) {
+                    original = items
+                    kept = items
+                } else {
+                    // Snapshot before mutating so diagnostics compare the pre-filter input against the kept list.
+                    original = ArrayList<Any?>(items)
+                    val removedHead = if (!refresh && removed[0] == 0) original.firstOrNull() else null
+                    kept = removeExcluded(items, original, removed) { args[0] = it }
+                    if (removedHead != null) preserveShrinkMark(removedHead, kept)
+                }
+                val hasMore = if (args.size >= 2) args[1] as? Boolean else null
+                trace.batch(receiver, refresh, hasMore, original, kept)
             }
         }
 
@@ -107,6 +122,7 @@ object FilterVideos : FeatureEntry {
 
     private fun removeExcluded(
         items: List<*>,
+        original: List<Any?>,
         removed: IntArray,
         replaceArgument: (List<*>) -> Unit,
     ): List<*> {
@@ -118,13 +134,13 @@ object FilterVideos : FeatureEntry {
                 // Fixed-size or unmodifiable lists fall back to a filtered copy handed to the panel in place.
             }
         }
-        val copy = ArrayList<Any?>(items.size - removed.size)
+        val copy = ArrayList<Any?>(original.size - removed.size)
         var skip = 0
-        for (index in items.indices) {
+        for (index in original.indices) {
             if (skip < removed.size && removed[skip] == index) {
                 skip++
             } else {
-                copy.add(items[index])
+                copy.add(original[index])
             }
         }
         replaceArgument(copy)
