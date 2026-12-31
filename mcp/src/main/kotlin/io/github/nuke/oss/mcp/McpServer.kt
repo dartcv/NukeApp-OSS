@@ -27,6 +27,7 @@ class McpServer(
 ) {
     private class Running(val socket: ServerSocket, val accepts: (InetAddress) -> Boolean, val threads: ThreadPoolExecutor, val timer: ScheduledExecutorService) {
         @Volatile var stopped = false
+        lateinit var acceptor: Thread
         val tools = Semaphore(TOOLS, true)
 
         /** Bytes that large bodies may take at once: decoding one needs several times its size of Douyin's memory. */
@@ -94,10 +95,10 @@ class McpServer(
         val threads = ThreadPoolExecutor(0, 2 * CONNECTIONS, 10, TimeUnit.SECONDS, SynchronousQueue()) { daemon("nuke-mcp-worker", it) }
         val now = Running(socket, accepts, threads, Executors.newSingleThreadScheduledExecutor { daemon("nuke-mcp-timer", it) })
         running = now
-        daemon("nuke-mcp-accept") { accept(now) }.start()
+        now.acceptor = daemon("nuke-mcp-accept") { accept(now) }.apply { start() }
     }
 
-    /** Ends every connection; tools that run already finish without an audience. */
+    /** Ends every connection; tools that run already finish without an audience. Nothing connects any more once it returns. */
     @Synchronized
     fun stop() {
         val now = running ?: return
@@ -106,6 +107,8 @@ class McpServer(
         now.socket.close()
         now.threads.shutdownNow()
         now.timer.shutdownNow()
+        // The system goes on taking connections until this thread has left accept(), although the socket is closed.
+        now.acceptor.join(ACCEPTOR_ENDS_MS)
     }
 
     private fun accept(now: Running) {
@@ -232,6 +235,8 @@ class McpServer(
     private fun daemon(name: String, work: Runnable) = Thread(work, name).apply { isDaemon = true }
 
     private companion object {
+        const val ACCEPTOR_ENDS_MS = 1_000L
+
         /** Tools that run at once. */
         const val TOOLS = 4
         const val CONNECTIONS = 32

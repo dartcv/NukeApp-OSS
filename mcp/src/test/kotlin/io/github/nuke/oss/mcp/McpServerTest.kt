@@ -243,6 +243,15 @@ class McpServerTest {
         server.stop()
     }
 
+    /** The system takes connections for as long as a thread is in accept(), also when the socket was closed. */
+    @Test fun nothingAcceptsOnceItStopped() {
+        repeat(50) {
+            server.stop()
+            assertFalse("round $it", Thread.getAllStackTraces().keys.any { t -> t.name == "nuke-mcp-accept" })
+            server.start(loopback, 0)
+        }
+    }
+
     @Test fun aTakenPortIsReported() {
         server.stop()
         ServerSocket(0, 1, loopback).use { taken -> assertThrows(IOException::class.java) { server.start(loopback, taken.localPort) } }
