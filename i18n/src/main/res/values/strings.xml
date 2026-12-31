@@ -589,6 +589,8 @@
     <string name="option_chat_open_red_packets_skipped_words_desc">Red packets with one of these words in their pass phrase are left alone</string>
     <string name="option_chat_open_red_packets_delay_ms_title">Delay (ms)</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">How long to wait before a packet is opened</string>
+    <string name="option_chat_open_red_packets_max_age_minutes_title">Only recent packets (minutes)</string>
+    <string name="option_chat_open_red_packets_max_age_minutes_desc">Older ones are left alone. Douyin fetches old messages again, all of them after its data was cleared</string>
     <string name="feature_chat_send_originals_title">Send originals by default</string>
     <string name="feature_chat_send_originals_desc">Original is checked when you choose pictures in a chat; you can still uncheck it</string>
     <string name="feature_chat_block_recall_title">Block recall commands</string>

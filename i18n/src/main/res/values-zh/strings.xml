@@ -588,6 +588,8 @@
     <string name="option_chat_open_red_packets_skipped_words_desc">口令里含有其中任何一个词的红包不领取</string>
     <string name="option_chat_open_red_packets_delay_ms_title">延迟（毫秒）</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">收到红包后等待多久再领取</string>
+    <string name="option_chat_open_red_packets_max_age_minutes_title">只领多久以内的红包（分钟）</string>
+    <string name="option_chat_open_red_packets_max_age_minutes_desc">更早的不领。抖音会重新拉取历史消息，清除数据后重新登录时尤其多</string>
     <string name="feature_chat_send_originals_title">自动勾选原图</string>
     <string name="feature_chat_send_originals_desc">聊天里选择图片时默认勾选原图，仍然可以取消</string>
     <string name="feature_chat_block_recall_title">拦截撤回命令</string>

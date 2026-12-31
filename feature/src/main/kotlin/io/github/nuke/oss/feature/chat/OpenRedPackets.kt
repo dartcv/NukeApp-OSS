@@ -14,6 +14,7 @@ import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
+import io.github.nuke.oss.runtime.log.Log
 import java.lang.reflect.Modifier
 import org.json.JSONException
 import org.json.JSONObject
@@ -32,7 +33,16 @@ object OpenRedPackets : FeatureEntry {
     val skippedWords = stringListOption()
     val delayMs = intOption(500, 0..60_000)
 
+    /** A packet can be taken for a day. */
+    val maxAgeMinutes = intOption(10, 1..24 * 60)
+
     private const val RED_PACKET = 74
+
+    /** An open_mode of Douyin's. */
+    private const val PASSWORD = "1"
+
+    /** What the server calls the ways in which a packet is over. */
+    private val OVER = listOf("is_over_due", "is_all_recv", "is_recall")
 
     override fun FeatureScope.install() {
         val api = queries.method(ChatQueries.RedPacketApi).declaringClass.declaredMethods
@@ -41,12 +51,41 @@ object OpenRedPackets : FeatureEntry {
         val seen = MessageIds(512)
         after(MessageQueries.Incoming) {
             val message = ChatMessage((outcome as? Outcome.Returned)?.value ?: return@after)
-            val order = args[2]?.let { orderOf(it, message.conversation ?: return@after) } ?: return@after
-            if (message.id <= 0 || !seen.add(message)) return@after
+            val packet = args[2]?.let { wanted(it, message.conversation ?: return@after) } ?: return@after
+            if (message.id <= 0 || !isRecent(message) || !seen.add(message)) return@after
             post(config[delayMs].toLong()) {
-                background { Members.call(open(api.invoke(null)!!, order, message.id), "subscribe") }
+                background { take(api.invoke(null)!!, packet, message.id) }
             }
         }
+    }
+
+    private class Packet(val order: String, val hasPassword: Boolean)
+
+    /** Of a message without a time nobody knows. */
+    private fun FeatureScope.isRecent(message: ChatMessage): Boolean {
+        val sentAt = message.createdAt ?: return false
+        return System.currentTimeMillis() - sentAt <= config[maxAgeMinutes] * 60_000L
+    }
+
+    private fun take(api: Any, packet: Packet, messageId: Long) {
+        // The server sends the pass phrase to the chat in the user's name when it is asked for the packet, even for one that is over.
+        if (packet.hasPassword && !canBeTaken(api, packet.order)) return
+        Members.call(open(api, packet.order, messageId), "subscribe")
+    }
+
+    /** False too when the server does not tell. */
+    private fun canBeTaken(api: Any, order: String): Boolean {
+        val answer = try {
+            Members.call(checkNotNull(Members.call(api, "getRedPacketInfo", order)) { "Douyin made no request" }, "blockingFirst")
+        } catch (e: ReflectiveOperationException) {
+            throw e
+        } catch (e: Exception) {
+            // Its message may have what the server said about the packet.
+            Log.w("red_packet_info_failed error=${e.javaClass.name}")
+            null
+        }
+        val info = answer?.let { Members.serializedOrNull(it, "info") } ?: return false
+        return OVER.all { Members.serializedOrNull(info, it) == false } && (Members.serializedOrNull(info, "cur_user_recv_amount") as? Number)?.toLong() == 0L
     }
 
     /** 0 and "0" mean an ordinary packet; the last is the version of the client's side. */
@@ -54,7 +93,7 @@ object OpenRedPackets : FeatureEntry {
         checkNotNull(Members.call(api, "openRedPacket", order, "0", messageId, 0, 0, "8.0.6")) { "Douyin made no request" }
 
     /** Of a message from the server, when its packet is to be opened. */
-    private fun FeatureScope.orderOf(raw: Any, chat: String): String? {
+    private fun FeatureScope.wanted(raw: Any, chat: String): Packet? {
         if (Members.fieldOrNull(raw, "message_type") != RED_PACKET) return null
         val isWanted = if (config[mode] == Mode.LISTED) chat in config[allowedChats] else chat !in config[skippedChats]
         if (!isWanted) return null
@@ -64,6 +103,8 @@ object OpenRedPackets : FeatureEntry {
             return null
         }
         val words = packet.optString("open_command")
-        return packet.optString("order_no").takeIf { it.isNotEmpty() && config[skippedWords].none { word -> word.isNotBlank() && word in words } }
+        val order = packet.optString("order_no")
+        if (order.isEmpty() || config[skippedWords].any { word -> word.isNotBlank() && word in words }) return null
+        return Packet(order, hasPassword = words.isNotEmpty() || packet.optString("open_mode") == PASSWORD)
     }
 }

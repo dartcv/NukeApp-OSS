@@ -282,10 +282,24 @@ class ChatTest {
 
     private class Raw(@JvmField val message_type: Int, @JvmField val content: String?)
     private class Incoming { fun convert(a: Any?, b: Any?, raw: Any?): Message? = null }
-    private class Request { fun subscribe() = Unit.also { subscribed++ }; companion object { var subscribed = 0 } }
+    private class Info(
+        @JvmField val is_over_due: Boolean = false, @JvmField val is_all_recv: Boolean = false, @JvmField val is_recall: Boolean = false,
+        @JvmField val cur_user_recv_amount: Long = 0,
+    )
+    private class PacketAnswer(@JvmField val info: Any?)
+    private class Request(private val answer: () -> Any? = { null }) {
+        fun subscribe() = Unit.also { subscribed++ }
+        fun blockingFirst(): Any? = answer()
+        companion object { var subscribed = 0 }
+    }
     private class Api {
         fun openRedPacket(order: String, kind: String, id: Long, a: Int, b: Int, version: String) = Request().also { opened += "$order $kind $id $a $b $version" }
-        companion object { val opened = ArrayList<String>() }
+        fun getRedPacketInfo(order: String) = Request { asked += order; info() }
+        companion object {
+            val opened = ArrayList<String>()
+            val asked = ArrayList<String>()
+            var info: () -> Any? = { PacketAnswer(Info()) }
+        }
     }
     private class ApiHolder { fun check() = Unit; companion object { private val api = Api(); @JvmStatic fun LIZ(): Any = api } }
 
@@ -295,7 +309,7 @@ class ChatTest {
         var next = 0L
         fun arrives(chat: String = "1", type: Int = 74, content: String? = """{"order_no":"o","open_command":"good luck"}""", id: Long = ++next): List<String> {
             Api.opened.clear()
-            scope.call(convert, null, null, Raw(type, content)) { message(id) { conversationId = chat } }
+            scope.call(convert, null, null, Raw(type, content)) { message(id) { conversationId = chat; createdAt = System.currentTimeMillis() } }
             scope.runPosted()
             return Api.opened.toList()
         }
@@ -314,9 +328,39 @@ class ChatTest {
         scope.values[OpenRedPackets.skippedWords] = listOf("", "bad")
         assertEquals(1, arrives("3").size)
         scope.values[OpenRedPackets.delayMs] = 900
-        scope.call(convert, null, null, Raw(74, """{"order_no":"o"}""")) { message(99) { conversationId = "3" } }
+        scope.call(convert, null, null, Raw(74, """{"order_no":"o"}""")) { message(99) { conversationId = "3"; createdAt = System.currentTimeMillis() } }
         assertEquals(listOf(900L), scope.posted.map { it.first })
         scope.call(convert, null, null, null) { null }
+    }
+
+    /** Douyin fetches all old messages after its data was cleared, and the server sends a pass phrase on every request (issue 70). */
+    @Test fun oldAndFinishedRedPacketsAreLeftAlone() {
+        val convert = method(Incoming::class.java, "convert")
+        val scope = FakeScope(mapOf(MessageQueries.Incoming to convert, ChatQueries.RedPacketApi to method(ApiHolder::class.java, "check"))).install(OpenRedPackets)
+        var next = 0L
+        fun opened(ageMinutes: Long?, words: String = ""): Int {
+            Api.opened.clear()
+            scope.call(convert, null, null, Raw(74, """{"order_no":"o","open_mode":"${if (words.isEmpty()) 0 else 1}","open_command":"$words"}""")) {
+                message(++next) { conversationId = "1"; createdAt = ageMinutes?.let { System.currentTimeMillis() - it * 60_000 } ?: 0 }
+            }
+            scope.runPosted()
+            return Api.opened.size
+        }
+        assertEquals("the last has no time", listOf(1, 1, 0, 0, 0), listOf(-1L, 9L, 11L, 100_000L, null).map { opened(it) })
+        scope.values[OpenRedPackets.maxAgeMinutes] = 60
+        assertEquals(listOf(1, 0), listOf(59L, 61L).map { opened(it) })
+
+        Api.asked.clear()
+        assertEquals(listOf(1, 0), listOf(opened(0), Api.asked.size))
+        fun openedWhen(info: () -> Any?): Int {
+            Api.info = info
+            return opened(0, "good luck").also { Api.info = { PacketAnswer(Info()) } }
+        }
+        assertEquals(1, openedWhen { PacketAnswer(Info()) })
+        val over = listOf(Info(is_over_due = true), Info(is_all_recv = true), Info(is_recall = true), Info(cur_user_recv_amount = 5), null, Any())
+        assertEquals(List(6) { 0 }, over.map { openedWhen { PacketAnswer(it) } })
+        assertEquals("nobody knows", listOf(0, 0), listOf(openedWhen { null }, openedWhen { throw IllegalStateException("no network") }))
+        assertEquals("a failed request does not stop the feature", 1, opened(0, "good luck"))
     }
 
     @Test fun idsOfMessages() {
