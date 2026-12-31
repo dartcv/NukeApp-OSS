@@ -9,18 +9,29 @@ import io.github.nuke.oss.feature.api.enumSetOption
 import io.github.nuke.oss.feature.api.intOption
 import io.github.nuke.oss.feature.api.stringListOption
 import io.github.nuke.oss.feature.common.VideoFacts
-import io.github.nuke.oss.feature.common.without
+import io.github.nuke.oss.host.reflect.Members
 import io.github.nuke.oss.query.defs.FeedQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
+import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
-/** Takes videos out of the home page before they are shown. One always stays. */
+/**
+ * Takes videos out of the home page before they are shown. Mutable home feed lists are filtered in place so the
+ * presenter's backing model stays aligned with the panel adapter; on load-more the active video and its
+ * already-watched prefix stay intact. One video always stays.
+ */
 @Feature(id = "feed.filter", category = Category.FEED, hotToggle = true)
 @Requires(queries = [FeedQueries.ShowRefreshed::class, FeedQueries.ShowMore::class])
-@Optional(queries = [FeedQueries.KindOfPost::class])
+@Optional(
+    queries = [
+        FeedQueries.KindOfPost::class,
+        FeedQueries.PageSelected::class,
+    ],
+)
 object FilterVideos : FeatureEntry {
     enum class Kind { ADS, GENERATED, LIVE, PLAIN, IMAGES, LIVE_PHOTOS, MUSIC_PROMOTION, PANORAMA, XIGUA, STORY, ARTICLES, TEXT }
 
@@ -46,15 +57,115 @@ object FilterVideos : FeatureEntry {
 
     private const val TEXT_KIND = "文字" // i18n-ignore: the host's own text
     private const val NOTE_KIND = "笔记" // i18n-ignore: the host's own text
+    private const val SHRINK_MARK = "isDeleteWhenLoadMoreOnRecommendPage"
     private const val DAY_MS = 86_400_000L
+    private val EMPTY_INDICES = IntArray(0)
 
     override fun FeatureScope.install() {
+        val showRefreshed = queries.method(FeedQueries.ShowRefreshed)
+        val showMore = queries.method(FeedQueries.ShowMore)
         val kindOf = if (isAvailable(FeedQueries.KindOfPost)) queries.method(FeedQueries.KindOfPost).apply { isAccessible = true } else null
-        before(FeedQueries.ShowRefreshed, FeedQueries.ShowMore) {
-            val videos = args[0] as? List<*> ?: return@before
-            videos.without { it != null && isUnwanted(it, config, kindOf) }?.let { args[0] = it }
+        val owner = showRefreshed.declaringClass
+        val pagerSelect = if (isAvailable(FeedQueries.PageSelected)) queries.method(FeedQueries.PageSelected).apply { isAccessible = true } else null
+        val pagerField = pagerSelect?.let { resolvePagerField(owner, it.declaringClass) }
+        val activeVideo = ActiveVideoLocator(pagerField)
+
+        fun hookReceiver(target: Method, refresh: Boolean) {
+            before(target) {
+                val items = args[0] as? List<*> ?: return@before
+                if (!hasActiveRule(config)) return@before
+                val protectedThrough = if (refresh) -1 else activeVideo.positionIn(receiver, items)
+                val removed = excludedIndices(items, protectedThrough) { isUnwanted(it, config, kindOf) }
+                if (removed.isEmpty()) return@before
+                val removedHead = if (!refresh && removed[0] == 0) items.firstOrNull() else null
+                val kept = removeExcluded(items, removed) { args[0] = it }
+                if (removedHead != null) preserveShrinkMark(removedHead, kept)
+            }
+        }
+
+        hookReceiver(showRefreshed, refresh = true)
+        if (showMore != showRefreshed) hookReceiver(showMore, refresh = false)
+    }
+
+    /** Indices of excluded videos after [protectedThrough], keeping at least one item in the list. */
+    internal fun excludedIndices(items: List<*>, protectedThrough: Int = -1, unwanted: (Any) -> Boolean): IntArray {
+        if (items.size <= 1) return EMPTY_INDICES
+        val start = (protectedThrough + 1).coerceAtLeast(0)
+        if (start >= items.size) return EMPTY_INDICES
+        var remaining = items.size
+        val removed = ArrayList<Int>()
+        for (index in start until items.size) {
+            if (remaining <= 1) break
+            val item = items[index] ?: continue
+            if (unwanted(item)) {
+                removed.add(index)
+                remaining--
+            }
+        }
+        return if (removed.isEmpty()) EMPTY_INDICES else IntArray(removed.size) { removed[it] }
+    }
+
+    private fun removeExcluded(
+        items: List<*>,
+        removed: IntArray,
+        replaceArgument: (List<*>) -> Unit,
+    ): List<*> {
+        if (items is MutableList<*>) {
+            try {
+                for (i in removed.lastIndex downTo 0) items.removeAt(removed[i])
+                return items
+            } catch (_: UnsupportedOperationException) {
+                // Fixed-size or unmodifiable lists fall back to a filtered copy handed to the panel in place.
+            }
+        }
+        val copy = ArrayList<Any?>(items.size - removed.size)
+        var skip = 0
+        for (index in items.indices) {
+            if (skip < removed.size && removed[skip] == index) {
+                skip++
+            } else {
+                copy.add(items[index])
+            }
+        }
+        replaceArgument(copy)
+        return copy
+    }
+
+    /**
+     * When the host trims old head items on load-more, it marks the new head so the panel suppresses spurious page
+     * selection callbacks. Carry that mark to the new head if index 0 is removed.
+     */
+    private fun preserveShrinkMark(removedHead: Any, kept: List<*>) {
+        val newHead = kept.firstOrNull { it != null } ?: return
+        if (removedHead === newHead) return
+        if (runCatching { Members.fieldOrNull(removedHead, SHRINK_MARK) as? Boolean }.getOrNull() != true) return
+        runCatching {
+            Members.set(newHead, SHRINK_MARK, true)
+            Members.set(removedHead, SHRINK_MARK, false)
         }
     }
+
+    private fun resolvePagerField(owner: Class<*>, pagerType: Class<*>): Field? = try {
+        generateSequence(owner) { it.superclass }
+            .flatMap { it.declaredFields.asSequence() }
+            .filter { it.type == pagerType && !Modifier.isStatic(it.modifiers) }
+            .singleOrNull()
+            ?.apply { isAccessible = true }
+    } catch (_: Exception) {
+        null
+    } catch (_: LinkageError) {
+        null
+    }
+
+    private fun hasActiveRule(config: FeatureConfig): Boolean =
+        config[kinds].isNotEmpty() ||
+            config[minLikes] > 0 || config[maxLikes] > 0 ||
+            config[minComments] > 0 || config[maxComments] > 0 ||
+            config[minCollects] > 0 || config[maxCollects] > 0 ||
+            config[minShares] > 0 || config[maxShares] > 0 ||
+            config[minSeconds] > 0 || config[maxSeconds] > 0 ||
+            config[titleHas].isNotEmpty() || config[titleLacks].isNotEmpty() ||
+            config[olderThanDays] > 0 || config[newerThanDays] > 0
 
     private fun isUnwanted(video: Any, config: FeatureConfig, kindOf: Method?): Boolean {
         val facts = VideoFacts(video)
@@ -111,4 +222,70 @@ object FilterVideos : FeatureEntry {
         val age = System.currentTimeMillis() - (facts.createdAt ?: return false) * 1000
         return config[olderThanDays].let { it > 0 && age > it * DAY_MS } || config[newerThanDays].let { it > 0 && age < it * DAY_MS }
     }
+}
+
+/**
+ * Finds the video currently displayed by the feed panel and its index in an incoming batch, matching instance identity,
+ * aid/aweme_id, then storyWrappedAwemeId in either direction. Checks the pager's current index first in each pass so
+ * duplicate IDs do not snap to an earlier entry.
+ */
+private class ActiveVideoLocator(private val pagerField: Field?) {
+    private data class ActiveVideo(val item: Any, val pagerIndex: Int = -1)
+
+    fun positionIn(panel: Any?, items: List<*>): Int {
+        if (panel == null || items.isEmpty()) return -1
+        val active = currentOf(panel) ?: return -1
+        val current = active.item
+        val preferred = active.pagerIndex
+        findIndex(items, preferred) { it === current }?.let { return it }
+        val id = videoId(current)
+        if (id != null) {
+            findIndex(items, preferred) { candidate -> candidate != null && videoId(candidate) == id }?.let { return it }
+        }
+        val wrapped = wrappedId(current)
+        if (wrapped != null || id != null) {
+            findIndex(items, preferred) { candidate ->
+                if (candidate == null) return@findIndex false
+                val candidateWrapped = wrappedId(candidate)
+                (wrapped != null && videoId(candidate) == wrapped) ||
+                    (id != null && candidateWrapped == id) ||
+                    (wrapped != null && candidateWrapped == wrapped)
+            }?.let { return it }
+        }
+        return -1
+    }
+
+    private inline fun findIndex(items: List<*>, preferred: Int, predicate: (Any?) -> Boolean): Int? {
+        if (preferred in items.indices && predicate(items[preferred])) return preferred
+        for (index in items.indices) {
+            if (index != preferred && predicate(items[index])) return index
+        }
+        return null
+    }
+
+    private fun currentOf(panel: Any): ActiveVideo? {
+        val fromPager = pagerField?.takeIf { it.declaringClass.isInstance(panel) }?.let { field ->
+            runCatching {
+                val pager = field.get(panel) ?: return@runCatching null
+                val index = Members.callOrNull(pager, "getCurrentItem") as? Int ?: return@runCatching null
+                val adapter = Members.callOrNull(pager, "getAdapter") ?: return@runCatching null
+                val count = Members.callOrNull(adapter, "getCount") as? Int ?: return@runCatching null
+                if (index in 0 until count) Members.callOrNull(adapter, "getItem", index)?.let { ActiveVideo(it, index) } else null
+            }.getOrNull()
+        }
+        if (fromPager != null) return fromPager
+        val fallback = runCatching { Members.callOrNull(panel, "getCurrentAweme") }.getOrNull() ?: return null
+        return ActiveVideo(fallback)
+    }
+
+    private fun videoId(item: Any): String? = readId(item) {
+        Members.fieldOrNull(it, "aid") ?: Members.serializedOrNull(it, "aweme_id")
+    }
+
+    private fun wrappedId(item: Any): String? = readId(item) {
+        Members.fieldOrNull(it, "storyWrappedAwemeId")
+    }
+
+    private inline fun readId(owner: Any, read: (Any) -> Any?): String? =
+        (runCatching { read(owner) }.getOrNull() as? String)?.takeIf { it.isNotBlank() && it != "0" }
 }
