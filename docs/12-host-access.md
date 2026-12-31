@@ -41,6 +41,27 @@ object AdQueries {
 - 要加的东西继承 `RowOverlay`，放在行的叠加层里，每次布局后重新定位，由 `RowOverlays` 保管并在功能停用时移除。消息下方的一行字用 `RowLine`，几个功能的行会依次排开。
 - 叠加层收不到触摸，需要点击的功能挂 `TouchDrawnRow` 自己转交。
 
+### 红包
+
+以下来自对抖音 41.7 与 41.8 代码的阅读，两个版本一致；没有逐种在真机上验证。
+
+红包消息的 `message_type` 是 74，节日等新样式是 140 并以 `aweType` 14000–14002 区分。内容 JSON 里有用的键：
+
+| 键 | 含义 |
+|---|---|
+| `order_no` | 订单号，领取与查询都用它 |
+| `redpacket_type` | 种类：0 拼手气，1 普通群红包，99 私聊，107 专属；2、5、68、69 节日祝福，3、6 节日口令，7 面对面；66、67 互换（要回赠）；101、102 视频，103 直播，104 分享 |
+| `open_mode` | 打开方式：0 直接打开，1 口令，2 语音，3 拍照 |
+| `open_command` | 口令原文 |
+| `recv_user_ids` | 专属红包的领取人，内容是写成文字的 JSON 数组 |
+
+`im/redpacket/info/`（`getRedPacketInfo`）查询状态，`im/redpacket/open/`（`openRedPacket`）领取，`im/redpacket/detail/` 列出领取记录。金额的单位都是分。
+
+- `info` 与 `open` 的回答在 `info` 字段里给出 `is_over_due`（过期）、`is_all_recv`（领完）、`is_recall`（撤回）与 `cur_user_recv_amount`（自己领到的金额）。
+- `open` 另给出 `open_status`：1 成功，2 早已领过，3 失败，4 领完，5 过期，6 见 `biz_code` 与 `biz_msg`。
+- **口令由服务端发送**：收到带消息 ID 的 `open` 就以用户的名义把口令发到聊天里，红包已经结束时也一样。所以口令红包必须先用 `info` 确认还能领。
+- 抖音会重新拉取历史消息，清除数据后尤其多。它们和新消息走同一个方法，只能用消息的时间区分。
+
 ## 3. 实现抖音的接口与抽象类
 
 - 接口用 `HostProxy.create(类型) { method, arguments -> ... }`，接口的类来自查询。`hashCode`、`equals` 和 `toString` 它自己回答；返回 `null` 时按返回类型换成 0、`false` 或抖音那一份 `Unit`。
