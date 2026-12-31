@@ -7,8 +7,11 @@ import io.github.nuke.oss.capability.client.ErrorCode
 import io.github.nuke.oss.capability.spec.account.GetAccount
 import io.github.nuke.oss.feature.FakeScope
 import io.github.nuke.oss.feature.chat.OpenRedPackets.Kind
+import io.github.nuke.oss.host.storage.RecordBook
+import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.query.defs.ChatQueries
 import io.github.nuke.oss.query.defs.MessageQueries
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,13 +25,11 @@ class OpenRedPacketsTest {
         @JvmField val is_over_due: Boolean = false, @JvmField val is_all_recv: Boolean = false, @JvmField val is_recall: Boolean = false,
         @JvmField val cur_user_recv_amount: Long = 0,
     )
-    private class Answer(@JvmField val info: Any?)
-    private class Request(private val answer: () -> Any?) {
-        fun subscribe() = Unit.also { answer() }
-        fun blockingFirst(): Any? = answer()
-    }
+    private class Answer(@JvmField val info: Any?, @JvmField val open_status: Int = 1, @JvmField val biz_msg: String? = null, @JvmField val status_msg: String? = null)
+    private class Request(private val answer: () -> Any?) { fun blockingFirst(): Any? = answer() }
     private class Api(private val test: OpenRedPacketsTest) {
-        fun openRedPacket(order: String, kind: String, id: Long, a: Int, b: Int, version: String) = Request { Unit.also { test.opened += "$order $kind $id $a $b $version" } }
+        fun openRedPacket(order: String, kind: String, id: Long, a: Int, b: Int, version: String) =
+            Request { test.opened += "$order $kind $id $a $b $version"; test.result() }
         fun getRedPacketInfo(order: String) = Request { test.asked += order; test.info() }
     }
     private class ApiHolder { fun check() = Unit; companion object { lateinit var api: Api; @JvmStatic fun LIZ(): Any = api } }
@@ -36,6 +37,7 @@ class OpenRedPacketsTest {
     private val opened = ArrayList<String>()
     private val asked = ArrayList<String>()
     private var info: () -> Any? = { Answer(Info()) }
+    private var result: () -> Any? = { Answer(Info(cur_user_recv_amount = 52)) }
     private var next = 0L
     private val convert = Incoming::class.java.declaredMethods.first { it.name == "convert" }
     private val scope: FakeScope by lazy {
@@ -106,6 +108,43 @@ class OpenRedPacketsTest {
         assertEquals("a failed request does not stop the feature", true, openedWhen { Answer(Info()) })
         asked.clear()
         assertEquals("others are just opened", listOf(true, 0), listOf(isOpened(packet(0)), asked.size))
+    }
+
+    @Test fun recordsTellWhatCameOfIt() {
+        fun recorded(content: String = packet(0), answer: () -> Any?): String {
+            RecordBook(scope.folder).clear()
+            result = answer
+            arrives(content)
+            return RecordBook(scope.folder).all().joinToString { "${it.outcome} ${it.title} ${it.detail}" }
+        }
+        val lucky = "#${R.string.option_chat_open_red_packets_kinds_lucky}"
+        fun texts(vararg ids: Int) = ids.map { "FAILED $lucky #$it" }
+        assertEquals("DONE $lucky #${R.string.notice_red_packet_taken} 0.52", recorded { Answer(Info(cur_user_recv_amount = 52)) })
+        assertEquals("DONE $lucky #${R.string.notice_red_packet_taken} 200.00", recorded { Answer(Info(cur_user_recv_amount = 20_000)) })
+        assertEquals("the user had it", "", recorded { Answer(Info(cur_user_recv_amount = 52), 2) })
+        assertEquals(texts(R.string.notice_red_packet_gone, R.string.notice_red_packet_expired), listOf(4, 5).map { recorded { Answer(null, it) } })
+        assertEquals("FAILED $lucky too often", recorded { Answer(null, 6, "too often", "x") })
+        assertEquals("FAILED $lucky open_status=3", recorded { Answer(null, 3, " ") })
+        assertEquals("no money, no answer, no network", listOf("UNKNOWN $lucky confirm", "UNKNOWN $lucky Douyin's server gave no answer", "UNKNOWN $lucky offline"),
+            listOf(recorded { Answer(Info(), 1, "", "confirm") }, recorded { null }, recorded { throw RuntimeException(IOException("offline")) }))
+
+        val password = "#${R.string.option_chat_open_red_packets_kinds_password}"
+        info = { Answer(Info(is_all_recv = true, is_over_due = true)) }
+        assertEquals("FAILED $password #${R.string.notice_red_packet_gone}", recorded(packet(0, 1, "x")) { null })
+        info = { null }
+        assertEquals("FAILED $password #${R.string.notice_red_packet_unchecked}", recorded(packet(0, 1, "x")) { null })
+        info = { Answer(Info(cur_user_recv_amount = 1)) }
+        assertEquals("the user had it", "", recorded(packet(0, 1, "x")) { null })
+    }
+
+    @Test fun moneyIsToldWhenWanted() {
+        arrives(packet(0))
+        assertEquals(emptyList<String>(), scope.toasts)
+        scope.values[OpenRedPackets.tellTaken] = true
+        arrives(packet(1))
+        result = { Answer(null, 4) }
+        arrives(packet(1))
+        assertEquals(listOf("#${R.string.option_chat_open_red_packets_kinds_equal}, 0.52"), scope.toasts)
     }
 
     @Test fun kindsAreToldApart() {

@@ -598,6 +598,8 @@
     <string name="option_chat_open_red_packets_own_packets_desc">只对群红包有效，私聊和专属红包本来就不能自己领</string>
     <string name="option_chat_open_red_packets_skipped_words_title">口令屏蔽词</string>
     <string name="option_chat_open_red_packets_skipped_words_desc">口令里含有其中任何一个词的红包不领取</string>
+    <string name="option_chat_open_red_packets_tell_taken_title">领到后提示金额</string>
+    <string name="option_chat_open_red_packets_tell_taken_desc">在屏幕上短暂提示。所有结果都在运行记录里</string>
     <string name="option_chat_open_red_packets_delay_ms_title">群红包的延迟（毫秒）</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">其他人也能抢的红包，收到后等待多久再领取</string>
     <string name="option_chat_open_red_packets_private_delay_ms_title">私聊红包的延迟（毫秒）</string>
@@ -1118,6 +1120,12 @@
     <string name="notice_streak_emoji_not_ready">续火花表情还没有就绪，请在聊天中打开一次互动表情面板</string>
     <string name="notice_streak_no_answer">抖音没有回应</string>
     <string name="notice_streak_other_text">没有取到每日一句（%1$s），发送了备用文字</string>
+    <string name="notice_red_packet_taken">领到 %1$s 元</string>
+    <string name="notice_red_packet_toast">%1$s：领到 %2$s 元</string>
+    <string name="notice_red_packet_gone">已被领完</string>
+    <string name="notice_red_packet_expired">已过期</string>
+    <string name="notice_red_packet_recalled">已被撤回</string>
+    <string name="notice_red_packet_unchecked">没有领取：抖音没有说明红包是否还能领，而口令无论如何都会发出去</string>
     <string name="notice_sparks">领取火星</string>
     <string name="notice_sparks_done">领取 %1$d 项，之前已领取 %2$d 项，未能完成 %3$d 项</string>
     <string name="notice_sparks_none">没有可以领取的火花好友</string>

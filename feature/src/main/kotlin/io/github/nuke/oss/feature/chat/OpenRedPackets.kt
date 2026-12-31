@@ -12,15 +12,17 @@ import io.github.nuke.oss.feature.api.intOption
 import io.github.nuke.oss.feature.api.peerListOption
 import io.github.nuke.oss.feature.api.stringListOption
 import io.github.nuke.oss.feature.common.accountNow
-import io.github.nuke.oss.host.reflect.Members
+import io.github.nuke.oss.host.storage.RecordBook
+import io.github.nuke.oss.i18n.R
+import io.github.nuke.oss.i18n.Strings
 import io.github.nuke.oss.query.defs.ChatQueries
 import io.github.nuke.oss.query.defs.MessageQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
-import io.github.nuke.oss.runtime.log.Log
 import java.lang.reflect.Modifier
+import java.math.BigDecimal
 import kotlin.random.Random
 
 /** Opens the red packets that arrive in chats, with Douyin's own request. */
@@ -30,7 +32,16 @@ object OpenRedPackets : FeatureEntry {
     enum class Mode { UNLISTED, LISTED }
 
     /** WISH are those of the holidays; OTHER is what Douyin adds later or says too little about. */
-    enum class Kind { LUCKY, EQUAL, PRIVATE, EXCLUSIVE, PASSWORD, WISH, FACE_TO_FACE, OTHER }
+    enum class Kind(internal val title: Int) {
+        LUCKY(R.string.option_chat_open_red_packets_kinds_lucky),
+        EQUAL(R.string.option_chat_open_red_packets_kinds_equal),
+        PRIVATE(R.string.option_chat_open_red_packets_kinds_private),
+        EXCLUSIVE(R.string.option_chat_open_red_packets_kinds_exclusive),
+        PASSWORD(R.string.option_chat_open_red_packets_kinds_password),
+        WISH(R.string.option_chat_open_red_packets_kinds_wish),
+        FACE_TO_FACE(R.string.option_chat_open_red_packets_kinds_face_to_face),
+        OTHER(R.string.option_chat_open_red_packets_kinds_other),
+    }
 
     val mode = enumOption(Mode.UNLISTED)
 
@@ -50,13 +61,12 @@ object OpenRedPackets : FeatureEntry {
     val passwordDelayMs = intOption(3_000, 0..60_000)
     val randomDelayMs = intOption(500, 0..60_000)
     val skippedWords = stringListOption()
-
-    /** What the server calls the ways in which a packet is over. */
-    private val OVER = listOf("is_over_due", "is_all_recv", "is_recall")
+    val tellTaken = boolOption(false)
 
     override fun FeatureScope.install() {
         val api = queries.method(ChatQueries.RedPacketApi).declaringClass.declaredMethods
             .single { it.name == "LIZ" && it.parameterCount == 0 && Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
+        val server = RedPacketServer(api)
         // Douyin fetches messages again when a chat is opened.
         val seen = MessageIds(512)
         after(MessageQueries.Incoming) {
@@ -65,7 +75,7 @@ object OpenRedPackets : FeatureEntry {
             val packet = args[2]?.let { RedPacket.of(it, Conversations.isGroup(chat)) } ?: return@after
             if (!isWanted(packet, message, chat) || message.id <= 0 || !isRecent(message) || !seen.add(message)) return@after
             post(delayOf(packet.kind)) {
-                background { take(api.invoke(null)!!, packet, message.id) }
+                background { take(server, packet, message.id) }
             }
         }
     }
@@ -94,29 +104,19 @@ object OpenRedPackets : FeatureEntry {
         return config[delay] + Random.nextLong(config[randomDelayMs] + 1L)
     }
 
-    private fun FeatureScope.take(api: Any, packet: RedPacket, messageId: Long) {
+    private fun FeatureScope.take(server: RedPacketServer, packet: RedPacket, messageId: Long) {
         if (packet.receivers.isNotEmpty() && accountNow() !in packet.receivers) return
-        // The server sends the pass phrase to the chat in the user's name when it is asked for the packet, even for one that is over.
-        if (packet.kind == Kind.PASSWORD && !canBeTaken(api, packet.order)) return
-        Members.call(open(api, packet.order, messageId), "subscribe")
-    }
-
-    /** False too when the server does not tell. */
-    private fun canBeTaken(api: Any, order: String): Boolean {
-        val answer = try {
-            Members.call(checkNotNull(Members.call(api, "getRedPacketInfo", order)) { "Douyin made no request" }, "blockingFirst")
-        } catch (e: ReflectiveOperationException) {
-            throw e
-        } catch (e: Exception) {
-            // Its message may have what the server said about the packet.
-            Log.w("red_packet_info_failed error=${e.javaClass.name}")
-            null
+        val title = Strings.get(packet.kind.title)
+        val records = RecordBook(folder)
+        when (val result = server.take(packet, messageId)) {
+            is RedPacketServer.Result.Taken -> {
+                val amount = BigDecimal.valueOf(result.cents, 2).toPlainString()
+                records.add(title, RecordBook.Outcome.DONE, Strings.get(R.string.notice_red_packet_taken, amount))
+                if (config[tellTaken]) ui.toast(R.string.notice_red_packet_toast, title, amount)
+            }
+            RedPacketServer.Result.Had -> Unit
+            is RedPacketServer.Result.Missed -> records.add(title, RecordBook.Outcome.FAILED, result.reason)
+            is RedPacketServer.Result.Unclear -> records.add(title, RecordBook.Outcome.UNKNOWN, result.reason)
         }
-        val info = answer?.let { Members.serializedOrNull(it, "info") } ?: return false
-        return OVER.all { Members.serializedOrNull(info, it) == false } && (Members.serializedOrNull(info, "cur_user_recv_amount") as? Number)?.toLong() == 0L
     }
-
-    /** 0 and "0" mean an ordinary packet; the last is the version of the client's side. */
-    private fun open(api: Any, order: String, messageId: Long): Any =
-        checkNotNull(Members.call(api, "openRedPacket", order, "0", messageId, 0, 0, "8.0.6")) { "Douyin made no request" }
 }

@@ -599,6 +599,8 @@
     <string name="option_chat_open_red_packets_own_packets_desc">Only those to a group, which you can take a part of</string>
     <string name="option_chat_open_red_packets_skipped_words_title">Words to skip</string>
     <string name="option_chat_open_red_packets_skipped_words_desc">Red packets with one of these words in their pass phrase are left alone</string>
+    <string name="option_chat_open_red_packets_tell_taken_title">Tell the amount</string>
+    <string name="option_chat_open_red_packets_tell_taken_desc">A short message on the screen. The history has what came of every packet</string>
     <string name="option_chat_open_red_packets_delay_ms_title">Delay of group packets (ms)</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">How long to wait before a packet that others can take too</string>
     <string name="option_chat_open_red_packets_private_delay_ms_title">Delay in private chats (ms)</string>
@@ -1119,6 +1121,12 @@
     <string name="notice_streak_emoji_not_ready">The streak emoji is not ready; open the panel with interactive emojis in a chat once</string>
     <string name="notice_streak_no_answer">Douyin did not answer</string>
     <string name="notice_streak_other_text">The daily sentence could not be loaded (%1$s), so the text was sent</string>
+    <string name="notice_red_packet_taken">Got ¥%1$s</string>
+    <string name="notice_red_packet_toast">%1$s: got ¥%2$s</string>
+    <string name="notice_red_packet_gone">Others had taken all of it</string>
+    <string name="notice_red_packet_expired">It had expired</string>
+    <string name="notice_red_packet_recalled">It had been taken back</string>
+    <string name="notice_red_packet_unchecked">Not opened: Douyin did not tell whether it can still be taken, and the pass phrase would have been sent anyway</string>
     <string name="notice_sparks">Claim sparks</string>
     <string name="notice_sparks_done">%1$d claimed, %2$d claimed before, %3$d not completed</string>
     <string name="notice_sparks_none">There are no streak friends to claim from</string>
