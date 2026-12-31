@@ -48,7 +48,8 @@ pub unsafe extern "C" fn zygisk_module_entry(api: *mut ApiTable, env: Env) {
     // The table keeps the pointer.
     let abi = Box::into_raw(Box::new(ModuleAbi {
         api_version: API_VERSION,
-        this: null_mut(),
+        // The callbacks do not read it, but Zygisk drops a module where it is null.
+        this: MODULE.0.get().cast(),
         pre_app_specialize,
         post_app_specialize,
         pre_server_specialize,
@@ -136,3 +137,31 @@ unsafe extern "C" fn pre_server_specialize(_: *mut c_void, _: *mut c_void) {
 }
 
 unsafe extern "C" fn post_server_specialize(_: *mut c_void, _: *const c_void) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::sync::atomic::{AtomicPtr, Ordering};
+
+    static REGISTERED: AtomicPtr<ModuleAbi> = AtomicPtr::new(null_mut());
+
+    unsafe extern "C" fn register(_: *mut ApiTable, abi: *mut ModuleAbi) -> bool {
+        REGISTERED.store(abi, Ordering::Relaxed);
+        true
+    }
+
+    /// The rule is ZygiskModule::valid() of Magisk; the callbacks cannot be null in Rust. Zygisk says nothing when it
+    /// drops a module.
+    #[test]
+    fn zygisk_accepts_the_module() {
+        // SAFETY: null is a value of every field.
+        let mut table: ApiTable = unsafe { core::mem::zeroed() };
+        table.register_module = Some(register);
+        // SAFETY: the table is valid, and the entry only keeps the environment.
+        unsafe { zygisk_module_entry(&mut table, null_mut()) };
+        // SAFETY: the entry has registered a module, which stays for good.
+        let abi = unsafe { &*REGISTERED.load(Ordering::Relaxed) };
+        assert!((1..=5).contains(&abi.api_version));
+        assert!(!abi.this.is_null(), "Zygisk drops a module without an object");
+    }
+}

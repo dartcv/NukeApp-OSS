@@ -190,6 +190,8 @@ LSPlant 与 DexBuilder 是 LGPL-3.0：发布时必须允许用户替换这两个
 
 ### 7.2 流程
 
+**`zygisk_module_entry`**：登记四个回调与模块对象的指针。回调不使用这个指针，但它不能为 null：Zygisk 会丢弃这样的模块，不调用任何回调，也不留日志。
+
 **`preAppSpecialize`**（仍有权限读取模块目录）：
 
 1. 检查进程属于 `HostScope`、应用数据目录最后一段是目标包名、UID 在普通应用范围；拒绝系统、隔离与 SDK sandbox 进程。不符合则设置 `DLCLOSE_MODULE_LIBRARY` 并返回。

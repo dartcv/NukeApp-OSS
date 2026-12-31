@@ -11,12 +11,25 @@ mod scope;
 mod starts;
 mod sys;
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 mod abi;
 #[cfg(target_os = "android")]
 mod jni;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 mod module;
+
+/// Stands in for the part that needs Android's runtime, so that the tests can load the module as Zygisk does.
+#[cfg(all(test, not(target_os = "android")))]
+mod jni {
+    use crate::{abi::Env, payload::Payload, record::Record};
+    use alloc::string::String;
+
+    pub unsafe fn string(_: Env, _: jni_sys::jstring) -> Option<String> {
+        None
+    }
+
+    pub fn start(_: Env, _: Payload, _: &str, _: &str, _: &mut Record) {}
+}
 
 /// Allocates with malloc.
 #[cfg(target_os = "android")]
