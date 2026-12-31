@@ -26,7 +26,7 @@ class MessageReceivedSourceTest {
     private val events = mutableListOf<MessageReceived.Payload>()
 
     init {
-        MessageReceivedSource(hooks.service, FakeQueries(mapOf(MessageQueries.Incoming to convert)), host, events::add).also { it.now = { NOW } }.bootstrap()
+        MessageReceivedSource(hooks.service, FakeQueries(mapOf(MessageQueries.Incoming to convert), "message.received"), host, events::add).also { it.now = { NOW } }.bootstrap()
     }
 
     private fun arrive(

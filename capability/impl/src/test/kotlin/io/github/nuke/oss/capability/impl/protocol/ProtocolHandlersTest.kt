@@ -24,7 +24,7 @@ class ProtocolHandlersTest {
     private var answer: ImResult = ImResult.Ok(0, byteArrayOf())
     private var now = 0L
     private val host = FakeHost()
-    private val handler = ImSendHandler(host, FakeQueries(emptyMap())).also {
+    private val handler = ImSendHandler(host, FakeQueries(emptyMap(), "protocol.im_send")).also {
         it.client = ImClient { request, callback -> sent += request; callback(answer) }
         it.limiter = SendLimiter(perCaller = 2, global = 3) { now }
     }

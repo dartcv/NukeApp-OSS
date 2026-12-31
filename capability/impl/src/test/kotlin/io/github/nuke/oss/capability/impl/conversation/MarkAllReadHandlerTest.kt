@@ -11,7 +11,7 @@ import org.junit.Test
 class MarkAllReadHandlerTest {
     private val chats = FakeChats()
     private val host = FakeHost()
-    private fun mark() = RecordingReply<Unit>().also { MarkAllReadHandler(host, FakeQueries(chats.queries)).handle(FakeContext(), Unit, it) }.log
+    private fun mark() = RecordingReply<Unit>().also { MarkAllReadHandler(host, FakeQueries(chats.queries, "conversation.mark_all_read")).handle(FakeContext(), Unit, it) }.log
 
     @Test fun marks() {
         assertEquals(listOf("ok"), mark())

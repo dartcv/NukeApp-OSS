@@ -40,10 +40,10 @@ class ClaimHandlersTest {
         """{"status_code":0,"new_task_list":[${open[Regex("short_id=(\\d+)").find(url)!!.groupValues[1]].orEmpty().joinToString { task(it) }}]}"""
 
     private fun sparks(request: ClaimRequest = ClaimRequest()) =
-        RecordingReply<ClaimReport>().also { ClaimSparksHandler(host, FakeQueries(chats.queries + network.queries)).handle(context, request, it) }
+        RecordingReply<ClaimReport>().also { ClaimSparksHandler(host, FakeQueries(chats.queries + network.queries, "reward.claim_sparks")).handle(context, request, it) }
 
     private fun closeness(request: ClaimRequest = ClaimRequest()) =
-        RecordingReply<ClaimReport>().also { ClaimClosenessHandler(host, FakeQueries(chats.queries + network.queries)).handle(context, request, it) }
+        RecordingReply<ClaimReport>().also { ClaimClosenessHandler(host, FakeQueries(chats.queries + network.queries, "reward.claim_closeness")).handle(context, request, it) }
 
     private fun friend(uid: String) = Peer(PeerType.FRIEND, "0:1:5:$uid")
 

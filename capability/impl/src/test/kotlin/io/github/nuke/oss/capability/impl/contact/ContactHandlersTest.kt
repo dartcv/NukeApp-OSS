@@ -96,10 +96,10 @@ class ContactHandlersTest {
     )
 
     private fun friends(request: ListFriends.Request = ListFriends.Request(), queries: Map<out Query, Any> = all) =
-        RecordingReply<ListFriends.Response>().also { ListFriendsHandler(host, FakeQueries(queries)).handle(FakeContext(), request, it) }
+        RecordingReply<ListFriends.Response>().also { ListFriendsHandler(host, FakeQueries(queries, "contact.list_friends")).handle(FakeContext(), request, it) }
 
     private fun groups(request: ListGroups.Request = ListGroups.Request()) =
-        RecordingReply<ListGroups.Response>().also { ListGroupsHandler(host, FakeQueries(all)).handle(FakeContext(), request, it) }
+        RecordingReply<ListGroups.Response>().also { ListGroupsHandler(host, FakeQueries(all, "group.list")).handle(FakeContext(), request, it) }
 
     @Before fun reset() {
         im = NewIm()

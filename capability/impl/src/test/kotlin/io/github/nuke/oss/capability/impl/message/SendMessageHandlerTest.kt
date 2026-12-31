@@ -139,7 +139,7 @@ class SendMessageHandlerTest {
     }
 
     private fun send(peer: Peer, content: Element, queries: Map<out Query, Any> = all) = RecordingReply<SendMessage.Response>().also {
-        SendMessageHandler(host, FakeQueries(queries)) { OutgoingPictures(own, shared.path) }.handle(context, SendMessage.Request(peer, content), it)
+        SendMessageHandler(host, FakeQueries(queries, "message.send")) { OutgoingPictures(own, shared.path) }.handle(context, SendMessage.Request(peer, content), it)
     }
 
     private fun png(name: String = "a.png", width: Int = 3, height: Int = 2) = File(shared, name).apply {

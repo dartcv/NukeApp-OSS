@@ -59,10 +59,10 @@ class PetHandlersTest {
     }
 
     private fun get(uid: String = "7") = RecordingReply<GetPet.Response>()
-        .also { GetPetHandler(host, FakeQueries(chats.queries + network.queries)).handle(context, GetPet.Request(Peer(PeerType.FRIEND, "0:1:5:$uid")), it) }
+        .also { GetPetHandler(host, FakeQueries(chats.queries + network.queries, "pet.get")).handle(context, GetPet.Request(Peer(PeerType.FRIEND, "0:1:5:$uid")), it) }
 
     private var time = 0L
-    private val feeder by lazy { FeedPetHandler(host, FakeQueries(chats.queries + network.queries), FeedPetHandler.Uncertain { time }) }
+    private val feeder by lazy { FeedPetHandler(host, FakeQueries(chats.queries + network.queries, "pet.feed"), FeedPetHandler.Uncertain { time }) }
     private fun feed(cycle: String = get().value!!.cycle, food: String? = null, maxPrice: Long = 0) = RecordingReply<FeedPet.Response>()
         .also { feeder.handle(context, FeedPet.Request(Peer(PeerType.FRIEND, "0:1:5:7"), cycle, food, maxPrice), it) }
 

@@ -33,6 +33,8 @@ import io.github.nuke.oss.runtime.annotation.Requires
 )
 @Optional(
     queries = [
+        // ContactReader reads it with the friends, among which the receiver has to be.
+        ContactQueries.StreakDays::class,
         UploadQueries.UrlModel::class, UploadQueries.EncryptedUrlModel::class, UploadQueries.PhotoParam::class, UploadQueries.NewPicture::class,
         UploadQueries.PlainPicture::class, UploadQueries.GetUploader::class, UploadQueries.UploadImage::class, UploadQueries.UploadErrorCode::class,
     ],
