@@ -124,6 +124,7 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.config.import": () => { throw new BridgeFailure("INVALID_ARGUMENT", "config is not JSON"); },
   "module.diagnostics.get": () => diagnostics,
   "module.diagnostics.report": () => ({ info: "mock" as Json }),
+  "module.diagnostics.export": () => ({ place: "Download/Nuke/nuke-diagnostics-20260101-120000.zip" }),
   "module.failures.clear": () => { diagnostics = { ...diagnostics, failures: [] }; return {}; },
   "module.queries.get": () => queries,
   "module.capabilities.list": () => ({

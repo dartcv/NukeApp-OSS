@@ -476,6 +476,18 @@ test("a rescan is requested once and followed by events", async () => {
   expect(store.get().notice).toBeNull();
 });
 
+test("a saved report says where it is, a failed one why", async () => {
+  await ready();
+  const saved = store.exportReport();
+  take("module.diagnostics.export").resolve({ place: "Download/Nuke/x.zip" });
+  expect(await saved).toBe(true);
+  expect(store.get().notice).toEqual({ kind: "info", key: "web_report_saved", detail: "Download/Nuke/x.zip" });
+  const failed = store.exportReport();
+  take("module.diagnostics.export").reject(new BridgeFailure("INTERNAL", "no room"));
+  expect(await failed).toBe(false);
+  expect(store.get().notice).toMatchObject({ kind: "error", key: "web_action_failed" });
+});
+
 test("a picture is waited for", async () => {
   await ready();
   const picked = store.pickPicture(512);

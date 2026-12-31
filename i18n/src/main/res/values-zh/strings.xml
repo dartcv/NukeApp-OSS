@@ -734,7 +734,9 @@
     <string name="web_safe_mode">安全模式</string>
     <string name="web_safe_mode_desc">只加载配置界面，不加载任何用户功能</string>
     <string name="web_report">诊断报告</string>
-    <string name="web_report_desc">不包含聊天内容和选项内容</string>
+    <string name="web_report_desc">可导出为ZIP或复制，不包含聊天内容和选项内容</string>
+    <string name="web_report_export">导出ZIP</string>
+    <string name="web_report_saved">已保存</string>
     <string name="web_language">语言</string>
     <string name="web_language_system">跟随系统</string>
     <string name="web_language_hans">简体中文</string>

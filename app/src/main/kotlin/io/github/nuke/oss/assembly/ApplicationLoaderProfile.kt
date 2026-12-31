@@ -2,12 +2,12 @@ package io.github.nuke.oss.assembly
 
 import android.app.Activity
 import android.app.Application
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import io.github.nuke.oss.BuildConfig
 import io.github.nuke.oss.feature.api.runtime.FeatureManager
+import io.github.nuke.oss.feature.common.saveFile
 import io.github.nuke.oss.generated.app.ModuleCatalog
 import io.github.nuke.oss.host.lifecycle.HostLifecycle
 import io.github.nuke.oss.host.service.DouyinHostServices
@@ -61,7 +61,8 @@ class ApplicationLoaderProfile : LoaderProfile {
     override val buildId: String = BUILD_ID
 
     override fun onLoaderReady(env: LoaderEnv) {
-        Log.sink = AndroidLogSink
+        val log = LogHistory(AndroidLogSink)
+        Log.sink = log
         // The Zygisk library has checked the files before it loaded this code.
         if (!BuildConfig.DEBUG && env.kind != LoaderKind.ZYGISK) {
             SignatureGuard.problem(env.artifact.apkPath)?.let {
@@ -226,7 +227,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)) + Templates.endpoints(store) { mainThread.runAndWait {} })
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, { ReportFacts.read(app) }, log::text, { saveReport(app, it, log) }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)) + Templates.endpoints(store) { mainThread.runAndWait {} })
                 queries.listen { backend?.emit("queries.changed") }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },
@@ -302,25 +303,12 @@ class ApplicationLoaderProfile : LoaderProfile {
         "frameworkApi" to env.frameworkApi,
         "hostVersion" to hostVersion,
         "process" to env.processName,
-        "android" to Build.VERSION.RELEASE,
-        "sdk" to Build.VERSION.SDK_INT,
-        "abi" to Build.SUPPORTED_ABIS.firstOrNull(),
-        "device" to deviceInfo(),
     )
 
-    /** What tells one phone model from another, and nothing that tells one phone from another. */
-    private fun deviceInfo(): Map<String, Any?> = mapOf(
-        "brand" to Build.BRAND,
-        "manufacturer" to Build.MANUFACTURER,
-        "model" to Build.MODEL,
-        "device" to Build.DEVICE,
-        "soc" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE,
-        "abis" to Build.SUPPORTED_ABIS.toList(),
-        "securityPatch" to Build.VERSION.SECURITY_PATCH,
-        "build" to Build.DISPLAY,
-        "buildType" to "${Build.TYPE}/${Build.TAGS}",
-        "kernel" to System.getProperty("os.version"),
-    )
+    private fun saveReport(app: Application, report: Map<String, Any?>, log: LogHistory): String {
+        val now = System.currentTimeMillis()
+        return app.saveFile(ReportArchive.name(now), "application/zip") { ReportArchive.write(it, report, log.text(), now) }
+    }
 
     /** What native/zygisk/src/record.rs wrote when this process started. Its last line comes after the entry returned, thus before this. */
     private fun zygiskRecord(app: Application): String? = try {

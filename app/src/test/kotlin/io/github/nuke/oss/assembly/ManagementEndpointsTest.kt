@@ -32,6 +32,7 @@ import io.github.nuke.oss.host.storage.FailureStore
 import io.github.nuke.oss.host.storage.RecordBook
 import io.github.nuke.oss.mcp.McpPolicy
 import io.github.nuke.oss.mcp.McpStore
+import io.github.nuke.oss.mcp.Scope
 import io.github.nuke.oss.mcp.TokenSpec
 import io.github.nuke.oss.query.ClassQuery
 import io.github.nuke.oss.query.MethodQuery
@@ -101,6 +102,7 @@ class ManagementEndpointsTest {
         }
     }
     private var rescans = 0
+    private val saved = mutableListOf<Map<String, Any?>>()
     private lateinit var config: ConfigStore
     private lateinit var failures: FailureStore
     private lateinit var boot: BootGuard
@@ -201,6 +203,7 @@ class ManagementEndpointsTest {
             features, config, failures, recorder, boot, safeMode = false, info = mapOf("buildId" to "b1", "loader" to "XPOSED82"),
             onMain = { it() }, queries = queries, capabilities = capabilities, mcp = mcp,
             account = { mapOf("uid" to "10001", "nick" to null, "avatar" to null) }, peers = { listOf(mapOf("id" to "7", "name" to "Family", "group" to true)) }, records = ::records, rescan = { rescans++ }, settings = settings,
+            facts = { mapOf("phone" to mapOf("brand" to "OnePlus")) }, log = { "a log line" }, saveReport = { saved += it; "Download/Nuke/x.zip" },
             others = mapOf("x.y" to Endpoint(false, Audience.UI_ONLY, "", "{}") { mapOf("z" to 1) }),
         )
     }
@@ -267,7 +270,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.on", on = true)), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, emptyMap())
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, ::emptyMap, { "" }, { "" }, emptyMap())
         assertTrue(call("module.options.set", "id" to "misc.on", "key" to "count", "value" to 7).getBoolean("enabled"))
         assertEquals("[\"misc.on\"]", call("module.diagnostics.report").getJSONArray("enabledFeatures").toString())
         val stored = ConfigCodec.decode(File(tmp.root, "config.json").readText())
@@ -384,7 +387,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, emptyMap())
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, ::emptyMap, { "" }, { "" }, emptyMap())
         val x = call("module.features.list").getJSONArray("features").getJSONObject(0)
         assertEquals("LOCKED_QUERY", x.getString("status"))
         assertEquals(2, x.getJSONArray("reasons").length())
@@ -410,7 +413,7 @@ class ManagementEndpointsTest {
         features = FeatureManager(
             listOf(descriptor("misc.x", listOf("q.Below"))), ProcessKind.MAIN, false, { error("unused") }, { config.current }, queries.store, NoContracts, NoSurroundings, { _, _, _ -> },
         )
-        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, emptyMap())
+        endpoints = ManagementEndpoints(features, config, failures, recorder, boot, false, emptyMap(), { it() }, queries, capabilities, mcp, { emptyMap() }, { emptyList() }, ::records, {}, settings, ::emptyMap, { "" }, { "" }, emptyMap())
         assertEquals("[\"q.Below\",\"q.Lost\"]", call("module.diagnostics.report").getJSONArray("features").getJSONObject(0).getJSONArray("reasons").toString())
     }
 
@@ -432,6 +435,23 @@ class ManagementEndpointsTest {
         assertTrue(call("module.diagnostics.get").toString().contains("no contact 123456789"))
     }
 
+    @Test fun theSavedReportIsTheOneToRead() {
+        assertThrows(BridgeError::class.java) { call("a.read") }
+        assertEquals("Download/Nuke/x.zip", call("module.diagnostics.export").getString("place"))
+        val report = JSONObject(saved.single())
+        assertEquals("OnePlus", report.getJSONObject("phone").getString("brand"))
+        assertEquals("a.read", report.getJSONArray("calls").getJSONObject(0).getString("id"))
+        assertEquals(plain(call("module.diagnostics.report")), plain(report))
+        assertEquals("a log line", call("module.diagnostics.log").getString("text"))
+    }
+
+    @Test fun mcpClientsMayExportAndReadTheLog() {
+        fun tools(vararg scopes: Scope) = ModuleTools(endpoints.endpoints).tools(mcpStore.create(TokenSpec("a", scopes.toSet())).token).map { it.name }.filter { it.startsWith("module_diagnostics_") }
+        assertEquals(listOf("module_diagnostics_get", "module_diagnostics_report", "module_diagnostics_log"), tools(Scope.ADMIN, Scope.READ))
+        assertEquals(listOf("module_diagnostics_export"), tools(Scope.ADMIN, Scope.WRITE))
+        assertEquals(emptyList<String>(), tools(Scope.READ, Scope.WRITE))
+    }
+
     @Test fun everyListedEndpointHasAnEffect() {
         val list = endpoints.list()
         val effects = (0 until list.length()).associate { list.getJSONObject(it).getString("id") to list.getJSONObject(it).getString("effect") }
@@ -440,7 +460,7 @@ class ManagementEndpointsTest {
         assertEquals("READ", effects["module.account.get"])
         assertEquals("READ", effects["module.peers.list"])
         assertEquals("READ", effects["x.y"])
-        assertEquals(29, effects.size)
+        assertEquals(31, effects.size)
     }
 }
 

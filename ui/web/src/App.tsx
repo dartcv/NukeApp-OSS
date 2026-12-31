@@ -50,7 +50,7 @@ function Notice() {
   const notice = state.notice;
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(store.dismissNotice, notice.kind === "error" ? 6000 : 2500);
+    const timer = setTimeout(store.dismissNotice, notice.kind === "error" || notice.detail ? 6000 : 2500);
     return () => clearTimeout(timer);
   }, [notice, store]);
   if (!notice) return null;

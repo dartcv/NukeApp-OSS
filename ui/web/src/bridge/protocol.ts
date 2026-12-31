@@ -223,6 +223,7 @@ export interface Endpoints {
   "module.config.import": [{ text: string }, Empty];
   "module.diagnostics.get": [Empty, Diagnostics];
   "module.diagnostics.report": [Empty, Record<string, Json>];
+  "module.diagnostics.export": [Empty, { place: string }];
   "module.failures.clear": [{ ownerType?: string; ownerId?: string }, Empty];
   "module.queries.get": [Empty, Queries];
   "module.capabilities.list": [Empty, { capabilities: Capability[] }];

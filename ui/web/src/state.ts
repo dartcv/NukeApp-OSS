@@ -294,6 +294,17 @@ export class Store {
     return text;
   }
 
+  /** Saves the report and the log as a zip that other apps see, and says where. True when that worked. */
+  async exportReport(): Promise<boolean> {
+    let done = false;
+    await this.attempt(async () => {
+      const { place } = await endpoint(this.bridge, "module.diagnostics.export", {});
+      this.set({ notice: { kind: "info", key: "web_report_saved", detail: place } });
+      done = true;
+    });
+    return done;
+  }
+
   /** What was found, or why nothing was. */
   async checkDevice(): Promise<DeviceReport | string> {
     try {

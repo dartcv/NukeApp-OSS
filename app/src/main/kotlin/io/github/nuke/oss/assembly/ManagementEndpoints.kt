@@ -47,6 +47,11 @@ internal class ManagementEndpoints(
     private val records: (id: String) -> RecordBook,
     private val rescan: () -> Unit,
     private val settings: UiSettings,
+    /** The parts of the diagnostics report that are not about the module, by name. */
+    private val facts: () -> Map<String, Any?>,
+    private val log: () -> String,
+    /** Puts a diagnostics report where other apps see it and tells where. */
+    private val saveReport: (Map<String, Any?>) -> String,
     /** Endpoints that need nothing from here. */
     others: Map<String, Endpoint>,
 ) {
@@ -79,6 +84,8 @@ internal class ManagementEndpoints(
             )
         },
         "module.diagnostics.report" to read("Returns a report without personal data.") { report() },
+        "module.diagnostics.log" to read("Returns the latest lines of the module's log since Douyin started.") { mapOf("text" to log()) },
+        "module.diagnostics.export" to write("Saves the diagnostics report and the module's log as a zip on the phone and tells where. module_diagnostics_report and module_diagnostics_log return the contents.") { mapOf("place" to saveReport(report())) },
         "module.failures.clear" to write("Clears failure records, which puts what they locked back into service.", """{"type":"object","properties":{"ownerType":{"type":"string","enum":["FEATURE","CAPABILITY","EVENT","QUERY","SYSTEM"]},"ownerId":{"type":"string"}},"required":[],"additionalProperties":false}""", run = ::clearFailures),
         "module.data.clear" to own(write = true) {
             // First, so that no token outlives a failure of the rest.
@@ -183,6 +190,7 @@ internal class ManagementEndpoints(
     private fun report(): Map<String, Any?> = mapOf(
         "info" to info,
         "safeMode" to safeMode,
+    ) + facts() + mapOf(
         "features" to features.descriptors.mapNotNull { d ->
             features.state(d.id).status.takeIf { it != FeatureStatus.AVAILABLE }?.let { mapOf("id" to d.id, "status" to it.name, "reasons" to features.state(d.id).reasons.map { r -> r.subjectId }) }
         },
@@ -194,6 +202,7 @@ internal class ManagementEndpoints(
         "capabilities" to capabilities().filter { it["available"] == false }.map { c ->
             mapOf("id" to c["id"], "pending" to c["pending"], "reasons" to (c["reasons"] as List<*>).map { (it as Map<*, *>)["subjectId"] })
         },
+        "calls" to capabilities.calls().map { mapOf("time" to it.time, "id" to it.capabilityId, "ms" to it.elapsedMs, "error" to it.code?.name) },
         "failures" to failures.all().map { describe(ReportPrivacy.clean(it)) },
         "mcp" to mcp.report(),
         "enabledFeatures" to features.descriptors.filter { !it.system && features.state(it.id).enabled }.map { it.id }.sorted(),

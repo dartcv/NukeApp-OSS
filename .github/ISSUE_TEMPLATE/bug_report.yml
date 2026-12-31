@@ -84,7 +84,7 @@ body:
     id: logs
     attributes:
       label: 日志
-      description: 配置界面的「诊断」页可以导出诊断报告；Zygisk 方式还可以按 README 抓日志。粘贴在这里；确实没有日志，请写明原因。
+      description: 配置界面的「诊断」页可以把诊断报告导出成 zip；Zygisk 方式还可以按 README 抓日志。zip 拖到上面的「问题描述」里，文字粘贴在这里；确实没有日志，请写明原因。
       render: text
     validations:
       required: true

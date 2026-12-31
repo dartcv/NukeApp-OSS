@@ -70,7 +70,7 @@ function Main({ back, open }: { back(): void; open: Open }) {
         >
           <p className="nk-say">{t("web_clear_data_confirm")}</p>
         </Dialog>
-      ) : shown && ("report" in shown ? <TextDialog title={t("web_report")} text={shown.report} onClose={close} />
+      ) : shown && ("report" in shown ? <TextDialog title={t("web_report")} text={shown.report} action={{ text: t("web_report_export"), tone: "accent", run: () => store.exportReport() }} onClose={close} />
         : "failure" in shown ? <FailureDialog record={shown.failure} onClose={close} />
         : <TextDialog title={shown.id} text={reasonText(shown.reasons)} onClose={close} />)}
     </Page>

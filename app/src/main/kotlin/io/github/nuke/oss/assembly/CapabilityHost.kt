@@ -11,6 +11,7 @@ import io.github.nuke.oss.capability.impl.EventSourceDescriptor
 import io.github.nuke.oss.capability.impl.HandlerDescriptor
 import io.github.nuke.oss.capability.impl.HandlerServices
 import io.github.nuke.oss.capability.impl.Needs
+import io.github.nuke.oss.capability.runtime.AuditEntry
 import io.github.nuke.oss.capability.runtime.CapabilityRuntime
 import io.github.nuke.oss.capability.runtime.HandlerBinding
 import io.github.nuke.oss.capability.runtime.RuntimeObserver
@@ -86,6 +87,9 @@ internal class CapabilityHost(
 
     /** For callers that speak JSON. */
     val dynamic: DynamicCapabilityClient get() = runtime.dynamic
+
+    /** The latest calls, oldest first. */
+    fun calls(): List<AuditEntry> = runtime.audit.entries()
 
     fun subscribeJson(eventId: String, listener: (JSONObject) -> Unit): EventSubscription = runtime.subscribeJson(eventId, listener)
 

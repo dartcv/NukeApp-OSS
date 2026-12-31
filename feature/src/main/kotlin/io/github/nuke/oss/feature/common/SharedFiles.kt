@@ -17,19 +17,29 @@ import java.util.UUID
 
 // Files that other apps see. Writing them waits for the disk.
 
-/** Puts [text] into Downloads/Nuke, or before Android 10 into the app's own documents, and tells where it went. */
+/** Puts what [write] gives into Downloads/Nuke, or before Android 10 into the app's own documents, and tells where it went. */
 @Throws(IOException::class)
-internal fun Context.saveText(name: String, text: String): String {
+fun Context.saveFile(name: String, mime: String, write: (OutputStream) -> Unit): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
         val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: throw IOException("No shared storage"), "Nuke")
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Cannot create $folder")
-        return File(folder, name).apply { writeText(text) }.path
+        val file = File(folder, name)
+        try {
+            file.outputStream().use(write)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        return file.path
     }
     val place = "${Environment.DIRECTORY_DOWNLOADS}/Nuke"
-    val mime = if (name.endsWith(".json")) "application/json" else "text/plain"
-    insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, place, name, mime) { it.write(text.toByteArray()) }
+    insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, place, name, mime, write)
     return "$place/$name"
 }
+
+@Throws(IOException::class)
+internal fun Context.saveText(name: String, text: String): String =
+    saveFile(name, if (name.endsWith(".json")) "application/json" else "text/plain") { it.write(text.toByteArray()) }
 
 /** Puts a copy of [file] into the folder douyin/[folder] of the pictures, or of the music. */
 @Throws(IOException::class)

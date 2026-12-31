@@ -735,7 +735,9 @@
     <string name="web_safe_mode">Safe mode</string>
     <string name="web_safe_mode_desc">Loads this settings page only, and no features</string>
     <string name="web_report">Diagnostic report</string>
-    <string name="web_report_desc">Contains no chats and no option values</string>
+    <string name="web_report_desc">Export as a ZIP or copy. Contains no chats and no option values</string>
+    <string name="web_report_export">Export ZIP</string>
+    <string name="web_report_saved">Saved</string>
     <string name="web_language">Language</string>
     <string name="web_language_system">Same as the system</string>
     <string name="web_language_hans">简体中文</string>
