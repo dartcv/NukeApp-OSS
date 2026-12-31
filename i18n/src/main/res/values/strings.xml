@@ -601,6 +601,16 @@
     <string name="option_chat_open_red_packets_skipped_words_desc">Red packets with one of these words in their pass phrase are left alone</string>
     <string name="option_chat_open_red_packets_tell_taken_title">Tell the amount</string>
     <string name="option_chat_open_red_packets_tell_taken_desc">A short message on the screen. The history has what came of every packet</string>
+    <string name="option_chat_open_red_packets_group_replies_title">Thanks in groups</string>
+    <string name="option_chat_open_red_packets_group_replies_desc">Sent to the group after a packet was taken, one of them at random. {amount} becomes the amount. Without any there are no thanks. None are sent for a pass phrase, which is a message already</string>
+    <string name="option_chat_open_red_packets_private_replies_title">Thanks in private chats</string>
+    <string name="option_chat_open_red_packets_private_replies_desc">The same for packets from a friend</string>
+    <string name="option_chat_open_red_packets_exclusive_replies_title">Thanks for exclusive packets</string>
+    <string name="option_chat_open_red_packets_exclusive_replies_desc">The same for packets that only you could take</string>
+    <string name="option_chat_open_red_packets_reply_delay_ms_title">Delay of the thanks (ms)</string>
+    <string name="option_chat_open_red_packets_reply_delay_ms_desc">After the packet was taken. The random extra delay is added here too</string>
+    <string name="option_chat_open_red_packets_reply_pause_minutes_title">Pause between thanks (minutes)</string>
+    <string name="option_chat_open_red_packets_reply_pause_minutes_desc">In the same chat there are no thanks again before that. 0 is for thanks each time</string>
     <string name="option_chat_open_red_packets_delay_ms_title">Delay of group packets (ms)</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">How long to wait before a packet that others can take too</string>
     <string name="option_chat_open_red_packets_private_delay_ms_title">Delay in private chats (ms)</string>
@@ -1127,6 +1137,7 @@
     <string name="notice_red_packet_expired">It had expired</string>
     <string name="notice_red_packet_recalled">It had been taken back</string>
     <string name="notice_red_packet_unchecked">Not opened: Douyin did not tell whether it can still be taken, and the pass phrase would have been sent anyway</string>
+    <string name="notice_red_packet_thanks">Thanks for a red packet</string>
     <string name="notice_sparks">Claim sparks</string>
     <string name="notice_sparks_done">%1$d claimed, %2$d claimed before, %3$d not completed</string>
     <string name="notice_sparks_none">There are no streak friends to claim from</string>

@@ -600,6 +600,16 @@
     <string name="option_chat_open_red_packets_skipped_words_desc">口令里含有其中任何一个词的红包不领取</string>
     <string name="option_chat_open_red_packets_tell_taken_title">领到后提示金额</string>
     <string name="option_chat_open_red_packets_tell_taken_desc">在屏幕上短暂提示。所有结果都在运行记录里</string>
+    <string name="option_chat_open_red_packets_group_replies_title">群红包答谢语</string>
+    <string name="option_chat_open_red_packets_group_replies_desc">领到后随机选一句发到群里，{amount} 会换成金额，留空则不回复。口令红包本身已经发了口令，不再答谢</string>
+    <string name="option_chat_open_red_packets_private_replies_title">私聊红包答谢语</string>
+    <string name="option_chat_open_red_packets_private_replies_desc">领到好友私聊发来的红包后回复，写法同上</string>
+    <string name="option_chat_open_red_packets_exclusive_replies_title">专属红包答谢语</string>
+    <string name="option_chat_open_red_packets_exclusive_replies_desc">领到只发给你的专属红包后回复到群里，写法同上</string>
+    <string name="option_chat_open_red_packets_reply_delay_ms_title">答谢延迟（毫秒）</string>
+    <string name="option_chat_open_red_packets_reply_delay_ms_desc">领到之后等待多久再回复，同样会加上随机追加延迟</string>
+    <string name="option_chat_open_red_packets_reply_pause_minutes_title">答谢间隔（分钟）</string>
+    <string name="option_chat_open_red_packets_reply_pause_minutes_desc">同一个会话在这段时间内只答谢一次，0 表示每次都答谢</string>
     <string name="option_chat_open_red_packets_delay_ms_title">群红包的延迟（毫秒）</string>
     <string name="option_chat_open_red_packets_delay_ms_desc">其他人也能抢的红包，收到后等待多久再领取</string>
     <string name="option_chat_open_red_packets_private_delay_ms_title">私聊红包的延迟（毫秒）</string>
@@ -1126,6 +1136,7 @@
     <string name="notice_red_packet_expired">已过期</string>
     <string name="notice_red_packet_recalled">已被撤回</string>
     <string name="notice_red_packet_unchecked">没有领取：抖音没有说明红包是否还能领，而口令无论如何都会发出去</string>
+    <string name="notice_red_packet_thanks">红包答谢</string>
     <string name="notice_sparks">领取火星</string>
     <string name="notice_sparks_done">领取 %1$d 项，之前已领取 %2$d 项，未能完成 %3$d 项</string>
     <string name="notice_sparks_none">没有可以领取的火花好友</string>

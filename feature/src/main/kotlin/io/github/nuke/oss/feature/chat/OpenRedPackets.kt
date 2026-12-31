@@ -2,6 +2,7 @@ package io.github.nuke.oss.feature.chat
 
 import io.github.nuke.oss.capability.model.Conversations
 import io.github.nuke.oss.capability.spec.account.GetAccount
+import io.github.nuke.oss.capability.spec.message.SendMessage
 import io.github.nuke.oss.feature.api.FeatureEntry
 import io.github.nuke.oss.feature.api.FeatureScope
 import io.github.nuke.oss.feature.api.after
@@ -19,6 +20,7 @@ import io.github.nuke.oss.query.defs.ChatQueries
 import io.github.nuke.oss.query.defs.MessageQueries
 import io.github.nuke.oss.runtime.annotation.Category
 import io.github.nuke.oss.runtime.annotation.Feature
+import io.github.nuke.oss.runtime.annotation.Optional
 import io.github.nuke.oss.runtime.annotation.Requires
 import io.github.nuke.oss.runtime.hook.Outcome
 import java.lang.reflect.Modifier
@@ -28,6 +30,7 @@ import kotlin.random.Random
 /** Opens the red packets that arrive in chats, with Douyin's own request. */
 @Feature(id = "chat.open_red_packets", category = Category.CHAT_EXTRAS, hotToggle = true)
 @Requires(queries = [MessageQueries.Incoming::class, ChatQueries.RedPacketApi::class], capabilities = [GetAccount::class])
+@Optional(capabilities = [SendMessage::class])
 object OpenRedPackets : FeatureEntry {
     enum class Mode { UNLISTED, LISTED }
 
@@ -63,10 +66,18 @@ object OpenRedPackets : FeatureEntry {
     val skippedWords = stringListOption()
     val tellTaken = boolOption(false)
 
+    /** See [RedPacketThanks]. Without a text there are no thanks. */
+    val groupReplies = stringListOption(20)
+    val privateReplies = stringListOption(20)
+    val exclusiveReplies = stringListOption(20)
+    val replyDelayMs = intOption(2_000, 0..60_000)
+    val replyPauseMinutes = intOption(1, 0..24 * 60)
+
     override fun FeatureScope.install() {
         val api = queries.method(ChatQueries.RedPacketApi).declaringClass.declaredMethods
             .single { it.name == "LIZ" && it.parameterCount == 0 && Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }
         val server = RedPacketServer(api)
+        val thanks = RedPacketThanks(this)
         // Douyin fetches messages again when a chat is opened.
         val seen = MessageIds(512)
         after(MessageQueries.Incoming) {
@@ -75,7 +86,10 @@ object OpenRedPackets : FeatureEntry {
             val packet = args[2]?.let { RedPacket.of(it, Conversations.isGroup(chat)) } ?: return@after
             if (!isWanted(packet, message, chat) || message.id <= 0 || !isRecent(message) || !seen.add(message)) return@after
             post(delayOf(packet.kind)) {
-                background { take(server, packet, message.id) }
+                background {
+                    val amount = take(server, packet, message.id) ?: return@background
+                    if (!message.isOwn) thanks.send(packet.kind, chat, amount)
+                }
             }
         }
     }
@@ -101,11 +115,12 @@ object OpenRedPackets : FeatureEntry {
             Kind.PASSWORD -> passwordDelayMs
             else -> delayMs
         }
-        return config[delay] + Random.nextLong(config[randomDelayMs] + 1L)
+        return config[delay] + randomDelay()
     }
 
-    private fun FeatureScope.take(server: RedPacketServer, packet: RedPacket, messageId: Long) {
-        if (packet.receivers.isNotEmpty() && accountNow() !in packet.receivers) return
+    /** The amount, if the user got something. */
+    private fun FeatureScope.take(server: RedPacketServer, packet: RedPacket, messageId: Long): String? {
+        if (packet.receivers.isNotEmpty() && accountNow() !in packet.receivers) return null
         val title = Strings.get(packet.kind.title)
         val records = RecordBook(folder)
         when (val result = server.take(packet, messageId)) {
@@ -113,10 +128,15 @@ object OpenRedPackets : FeatureEntry {
                 val amount = BigDecimal.valueOf(result.cents, 2).toPlainString()
                 records.add(title, RecordBook.Outcome.DONE, Strings.get(R.string.notice_red_packet_taken, amount))
                 if (config[tellTaken]) ui.toast(R.string.notice_red_packet_toast, title, amount)
+                return amount
             }
             RedPacketServer.Result.Had -> Unit
             is RedPacketServer.Result.Missed -> records.add(title, RecordBook.Outcome.FAILED, result.reason)
             is RedPacketServer.Result.Unclear -> records.add(title, RecordBook.Outcome.UNKNOWN, result.reason)
         }
+        return null
     }
 }
+
+/** What makes the delays differ. */
+internal fun FeatureScope.randomDelay(): Long = Random.nextLong(config[OpenRedPackets.randomDelayMs] + 1L)

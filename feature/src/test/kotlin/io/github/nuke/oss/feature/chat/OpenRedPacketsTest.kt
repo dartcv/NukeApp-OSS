@@ -4,7 +4,9 @@ import com.bytedance.im.core.model.Message
 import io.github.nuke.oss.capability.client.CapError
 import io.github.nuke.oss.capability.client.CapResult
 import io.github.nuke.oss.capability.client.ErrorCode
+import io.github.nuke.oss.capability.model.Element
 import io.github.nuke.oss.capability.spec.account.GetAccount
+import io.github.nuke.oss.capability.spec.message.SendMessage
 import io.github.nuke.oss.feature.FakeScope
 import io.github.nuke.oss.feature.chat.OpenRedPackets.Kind
 import io.github.nuke.oss.host.storage.RecordBook
@@ -38,12 +40,14 @@ class OpenRedPacketsTest {
     private val asked = ArrayList<String>()
     private var info: () -> Any? = { Answer(Info()) }
     private var result: () -> Any? = { Answer(Info(cur_user_recv_amount = 52)) }
+    private var me = ME
+    private var sent: () -> CapResult<Any> = { CapResult.Ok(SendMessage.Response("1", emptyList())) }
     private var next = 0L
     private val convert = Incoming::class.java.declaredMethods.first { it.name == "convert" }
     private val scope: FakeScope by lazy {
         ApiHolder.api = Api(this)
         FakeScope(mapOf(MessageQueries.Incoming to convert, ChatQueries.RedPacketApi to ApiHolder::class.java.getDeclaredMethod("check"))).apply {
-            answer = { capability, _ -> if (capability === GetAccount) CapResult.Ok(GetAccount.Response(ME, null, null)) else throw UnsupportedOperationException("$capability") }
+            answer = { capability, _ -> if (capability === GetAccount) CapResult.Ok(GetAccount.Response(me, null, null)) else sent() }
             values[OpenRedPackets.randomDelayMs] = 0
         }.install(OpenRedPackets)
     }
@@ -147,6 +151,56 @@ class OpenRedPacketsTest {
         assertEquals(listOf("#${R.string.option_chat_open_red_packets_kinds_equal}, 0.52"), scope.toasts)
     }
 
+    /** Delay, chat and text of the thanks for a packet. */
+    private fun thanksFor(content: String, chat: String = GROUP, meanwhile: () -> Unit = {}, change: Message.() -> Unit = {}): String? {
+        arrives(content, chat, change = change)
+        val delay = scope.posted.singleOrNull()?.first
+        meanwhile()
+        scope.asked.clear()
+        scope.runPosted()
+        return (scope.asked.filterIsInstance<SendMessage.Request>().singleOrNull())?.let { "$delay ${it.peer.type} ${it.peer.id} ${(it.content as Element.Text).text}" }
+    }
+
+    @Test fun thanksGoToTheChat() {
+        assertEquals("no text", null, thanksFor(packet(0)))
+        scope.values[OpenRedPackets.groupReplies] = listOf(" ", "thanks for {amount}")
+        scope.values[OpenRedPackets.privateReplies] = listOf("dear")
+        scope.values[OpenRedPackets.exclusiveReplies] = listOf("for me?")
+        scope.values[OpenRedPackets.replyPauseMinutes] = 0
+        scope.values[OpenRedPackets.replyDelayMs] = 70
+        val kinds = listOf(thanksFor(packet(0)), thanksFor(packet(99), FRIEND), thanksFor(packet(107)), thanksFor(packet(0, 1, "x")))
+        assertEquals(listOf("70 GROUP 1 thanks for 0.52", "70 FRIEND $FRIEND dear", "70 GROUP 1 for me?", null), kinds)
+        assertEquals("one's own", null, thanksFor(packet(0)) { isSelf = true })
+        assertEquals("another account", null, thanksFor(packet(0), meanwhile = { me = "8" }))
+        result = { Answer(null, 4) }
+        assertEquals("nothing taken", null, thanksFor(packet(0)))
+    }
+
+    @Test fun thanksPause() {
+        scope.values[OpenRedPackets.groupReplies] = listOf("thanks")
+        fun thanked(chat: String = GROUP) = thanksFor(packet(0), chat) != null
+        assertEquals(listOf(true, false, true, false), listOf(thanked(), thanked(), thanked("2"), thanked("2")))
+        var time = 0L
+        val thanks = RedPacketThanks(scope) { time }
+        val sent = listOf(0L, 59_999L, 60_000L).map { time = it; thanks.send(Kind.LUCKY, "3", "1.00"); scope.posted.size.also { scope.runPosted() } }
+        assertEquals(listOf(1, 0, 1), sent)
+    }
+
+    @Test fun thanksAreRecorded() {
+        scope.values[OpenRedPackets.groupReplies] = listOf("thanks")
+        scope.values[OpenRedPackets.replyPauseMinutes] = 0
+        fun recorded(answer: CapResult<Any>): String {
+            RecordBook(scope.folder).clear()
+            sent = { answer }
+            thanksFor(packet(0))
+            return RecordBook(scope.folder).all().first().let { "${it.outcome} ${it.title} ${it.detail}" }
+        }
+        val title = "#${R.string.notice_red_packet_thanks}"
+        assertEquals("DONE $title thanks", recorded(CapResult.Ok(SendMessage.Response("1", emptyList()))))
+        assertEquals("FAILED $title no", recorded(CapResult.Err(CapError(ErrorCode.NOT_READY, "no"))))
+        assertEquals("UNKNOWN $title late", recorded(CapResult.Err(CapError(ErrorCode.TIMEOUT, "late"))))
+    }
+
     @Test fun kindsAreToldApart() {
         fun kindOf(content: String, isGroup: Boolean = true, type: Int = 74) = RedPacket.of(Raw(type, content), isGroup)?.kind
         val types = mapOf(
@@ -198,5 +252,6 @@ class OpenRedPacketsTest {
     private companion object {
         const val GROUP = "1"
         const val ME = "7"
+        const val FRIEND = "0:1:5:7"
     }
 }
