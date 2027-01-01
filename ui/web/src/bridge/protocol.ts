@@ -18,7 +18,7 @@ export interface ModuleInfo {
 }
 
 export interface InitResult {
-  mode: "host" | "welcome" | "standalone" | "dialog";
+  mode: "host" | "standalone" | "dialog";
   info: ModuleInfo;
   language: Language;
   strings: Record<string, string>;
@@ -38,6 +38,8 @@ export interface DialogContent {
   sections: { title: string; rows: [string, string][] }[];
   note: string;
   buttons: { text: string; main: boolean }[];
+  /** A bar from 0 to 1 while work is under way; null hides it. */
+  progress?: number | null;
 }
 
 export type Language = "system" | "zh-Hans" | "zh-Hant" | "en";
@@ -263,4 +265,4 @@ export interface Methods {
   "cap.call": [{ id: string; input: unknown }, unknown];
 }
 
-export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "ui.dialogText" | "i18n.changed" | "config.changed" | "queries.changed" | "status.changed";
+export type Notification = "ui.back" | "ui.picturePicked" | "ui.themeChanged" | "ui.insetsChanged" | "ui.dialogText" | "ui.dialogProgress" | "i18n.changed" | "config.changed" | "queries.changed" | "status.changed";

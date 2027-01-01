@@ -812,6 +812,8 @@
     <string name="web_queries_stopped">The search did not finish. It runs again when Douyin starts next.</string>
     <string name="web_rescan">Scan again</string>
     <string name="web_info_identity">Douyin code identity</string>
+    <string name="scan_analyzing_title">Analyzing Dex</string>
+    <string name="scan_analyzing">Running the Dex analysis [%1$d/%2$d]</string>
     <string name="scan_title">The module has adapted</string>
     <string name="scan_all_found">Everything it needs in this version of Douyin was found.</string>
     <string name="scan_some_missing">%1$d places in the code of this Douyin version were not found, so some features do not work. See Diagnostics in the module settings.</string>

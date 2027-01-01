@@ -16,9 +16,6 @@ class SettingsLauncher(
     private var wanted = false
     private var shown: Shown? = null
 
-    /** True while the page is over the host. */
-    val isShowing: Boolean get() = shown != null
-
     fun onIntent(intent: Intent?) {
         val asks = try {
             intent?.getBooleanExtra(EXTRA, false) == true

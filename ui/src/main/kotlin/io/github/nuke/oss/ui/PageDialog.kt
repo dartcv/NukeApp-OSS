@@ -5,18 +5,13 @@ import android.app.Dialog
 import android.os.Bundle
 import android.view.ViewGroup
 
-/**
- * Shows the page over a host Activity: the settings (docs/10 section 2), a dialog when there is a [question] (section
- * 11), or the first-start welcome alone. Main thread only.
- */
+/** Shows the page over a host Activity: the settings (docs/10 section 2), or a dialog when there is a [question] (section 11). Main thread only. */
 internal class PageDialog(
     private val activity: Activity,
     private val environment: UiEnvironment,
     private val pictures: PicturePicker?,
     private val question: Question?,
     private val onClosed: () -> Unit,
-    /** Only the welcome dialog, over a transparent window. */
-    private val welcome: Boolean = false,
 ) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar), AutoCloseable {
     private var page: SettingsPage? = null
     private var released = false
@@ -24,10 +19,7 @@ internal class PageDialog(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val assets = checkNotNull(environment.resources()) { "Module resources are unavailable" }.assets
-        val created = SettingsPage(
-            activity, environment.backend, assets, environment.night, environment.debuggable,
-            if (welcome) "welcome" else "host", window!!, pictures, environment.restart, question, ::dismiss,
-        )
+        val created = SettingsPage(activity, environment.backend, assets, environment.night, environment.debuggable, "host", window!!, pictures, environment.restart, question, ::dismiss)
         page = created
         setContentView(created.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -36,6 +28,10 @@ internal class PageDialog(
 
     fun textChanged() {
         if (!released) page?.textChanged()
+    }
+
+    fun progressChanged() {
+        if (!released) page?.progressChanged()
     }
 
     /** Shows the dialog, or releases everything and rethrows. */

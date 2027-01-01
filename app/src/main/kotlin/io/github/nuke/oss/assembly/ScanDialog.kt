@@ -5,33 +5,95 @@ import android.app.Application
 import android.os.Bundle
 import io.github.nuke.oss.feature.api.DialogButton
 import io.github.nuke.oss.feature.api.DialogContent
+import io.github.nuke.oss.feature.api.OpenDialog
 import io.github.nuke.oss.i18n.R
 import io.github.nuke.oss.i18n.Strings
+import io.github.nuke.oss.query.ScanState
 import io.github.nuke.oss.ui.UiEnvironment
 import io.github.nuke.oss.ui.show
 
-/** Shows a [ScanNotice] inside the host. A failure here must not reach the host. */
+/** Shows the startup scan's progress and then a [ScanNotice] inside the host. A failure here must not reach the host. */
 internal class ScanDialog(
     private val environment: () -> UiEnvironment,
-    /** While this says yes, the notice waits (the first-start welcome is in front). */
-    private val blocked: () -> Boolean = { false },
     private val onFailure: (Throwable) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
-    private val notice = ScanNotice<Activity>({ !it.isFinishing && !it.isDestroyed && !blocked() }, ::show)
+    private class Progress(val activity: Activity, val dialog: OpenDialog)
+
+    private var visible: Activity? = null
+    private var scan: ScanState = ScanState.Idle
+    private var progress: Progress? = null
+    /** The Activity on which the user put the progress dialog away; it is not put back until another one resumes. */
+    private var dismissedOn: Activity? = null
+    private val notice = ScanNotice<Activity>({ usable(it) && scan !is ScanState.Running }, ::show)
+
+    /** Main thread. */
+    fun changed(state: ScanState) = contained {
+        scan = state
+        if (state is ScanState.Running) showProgress() else closeProgress()
+    }
 
     /** Main thread. */
     fun finished(content: ScanNotice.Content) = contained { notice.finished(content) }
 
-    /** Main thread. Tries again after what held the notice back is gone. */
-    fun recheck() = contained { notice.recheck() }
+    override fun onActivityResumed(activity: Activity) = contained {
+        if (dismissedOn !== activity) dismissedOn = null
+        visible = activity
+        notice.resumed(activity)
+        showProgress()
+    }
 
-    override fun onActivityResumed(activity: Activity) = contained { notice.resumed(activity) }
-    override fun onActivityPaused(activity: Activity) = notice.paused(activity)
+    override fun onActivityPaused(activity: Activity) = contained {
+        notice.paused(activity)
+        if (visible === activity) visible = null
+        if (progress?.activity === activity) closeProgress()
+    }
+
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
-    override fun onActivityDestroyed(activity: Activity) = Unit
+    override fun onActivityDestroyed(activity: Activity) = contained {
+        if (visible === activity) visible = null
+        if (progress?.activity === activity) closeProgress()
+        if (dismissedOn === activity) dismissedOn = null
+    }
+
+    private fun showProgress() {
+        val running = scan as? ScanState.Running ?: return
+        if (running.total <= 0) return
+        val activity = visible?.takeIf(::usable) ?: return
+        if (dismissedOn === activity) return
+        val text = Strings.get(R.string.scan_analyzing, running.done, running.total)
+        val fraction = (running.done.toFloat() / running.total).coerceIn(0f, 1f)
+        val current = progress
+        if (current != null && current.activity === activity) {
+            current.dialog.setText(text)
+            current.dialog.setProgress(fraction)
+            return
+        }
+        closeProgress()
+        var shown: OpenDialog? = null
+        val dialog = environment().show(
+            activity,
+            DialogContent(Strings.get(R.string.scan_analyzing_title), text, buttons = emptyList(), progress = fraction),
+            ::contained,
+        ) {
+            if (shown != null && progress?.dialog === shown) {
+                progress = null
+                dismissedOn = activity
+            }
+        }
+        shown = dialog
+        progress = Progress(activity, dialog)
+    }
+
+    private fun closeProgress() {
+        val current = progress ?: return
+        progress = null
+        current.dialog.close()
+    }
+
+    private fun usable(activity: Activity): Boolean = !activity.isFinishing && !activity.isDestroyed
 
     private fun show(activity: Activity, content: ScanNotice.Content) {
         val result = if (content.failed == 0) Strings.get(R.string.scan_all_found) else Strings.get(R.string.scan_some_missing, content.failed)

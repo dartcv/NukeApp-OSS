@@ -51,9 +51,9 @@ class QuestionTest {
         assertTrue(events.isEmpty())
     }
 
-    @Test fun thePageGetsTheNewestText() {
-        val json = question(limit = 2).apply { text = "Later" }.toJson()
-        val expected = """{"title":"Title","text":"Later","items":["a","b","c"],"limit":2,"sections":[{"title":"S","rows":[["L","V"]]}],"note":"Note","buttons":[{"text":"Cancel","main":false},{"text":"Take","main":true}]}"""
+    @Test fun thePageGetsTheNewestTextAndProgress() {
+        val json = question(limit = 2).apply { text = "Later"; progress = 0.5f }.toJson()
+        val expected = """{"title":"Title","text":"Later","items":["a","b","c"],"limit":2,"sections":[{"title":"S","rows":[["L","V"]]}],"note":"Note","buttons":[{"text":"Cancel","main":false},{"text":"Take","main":true}],"progress":0.5}"""
         assertEquals(JSONObject(expected).toString(), json.toString())
     }
 }

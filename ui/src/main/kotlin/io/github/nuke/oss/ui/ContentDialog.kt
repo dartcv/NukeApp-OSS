@@ -50,6 +50,11 @@ private class ContentDialog(private val activity: Activity, private val environm
         dialog.textChanged()
     }
 
+    override fun setProgress(progress: Float) {
+        question.progress = progress.coerceIn(0f, 1f)
+        dialog.progressChanged()
+    }
+
     override fun close() {
         question.drop()
         // A dialog of an Activity that is gone cannot be dismissed any more.

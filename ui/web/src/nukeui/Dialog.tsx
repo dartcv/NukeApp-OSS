@@ -52,9 +52,11 @@ export function Dialog({ title, onClose, actions, keep, behind, children }: {
       <div className="nk-dialog" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <h2>{title}</h2>
         <div className="nk-body">{typeof children === "function" ? children(leave) : children}</div>
-        <div className="nk-actions">
-          {actions.map((a) => <Button key={a.text} tone={a.tone} disabled={a.disabled || busy} onClick={() => void run(a)}>{a.text}</Button>)}
-        </div>
+        {actions.length > 0 && (
+          <div className="nk-actions">
+            {actions.map((a) => <Button key={a.text} tone={a.tone} disabled={a.disabled || busy} onClick={() => void run(a)}>{a.text}</Button>)}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

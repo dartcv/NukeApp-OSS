@@ -47,6 +47,7 @@ import io.github.nuke.oss.runtime.startup.StartupTimeline
 import io.github.nuke.oss.ui.UiEnvironment
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
@@ -191,17 +192,12 @@ class ApplicationLoaderProfile : LoaderProfile {
                     recorder.contained("system.boot_marker", Unit) { guard.finish() }
                     recorder.contained("system.restart", Unit) { HostRestart.restart(it) }
                 }
-                val dialog = ScanDialog(
-                    environment = { checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } },
-                    blocked = {
-                        val current = UiEnvironment.current
-                        current != null && current.welcomePending && current.needsWelcome()
-                    },
-                ) {
+                val dialog = ScanDialog({ checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } }) {
                     recorder.record(OwnerType.SYSTEM, "system.init", FailurePhase.STARTUP, it)
                     Log.e("scan_notice_failed", it)
                 }
                 if (pending) app.registerActivityLifecycleCallbacks(dialog)
+                val showProgress = AtomicBoolean(pending && !safeMode)
                 val scan = QueryScan(
                     queries, { DexKitScanner(hostLoader, env.artifact.nativeDir) }, ::inBackground, {
                         mainThread.runAndWait {
@@ -215,7 +211,12 @@ class ApplicationLoaderProfile : LoaderProfile {
                         recorder.record(OwnerType.SYSTEM, "system.queries", FailurePhase.QUERY, it)
                         Log.e("query_scan_failed", it)
                     },
-                ) { mainThread.post { startup?.ended(queries.state as? ScanState.Finished) } }
+                ) {
+                    mainThread.post {
+                        startup?.ended(queries.state as? ScanState.Finished)
+                        showProgress.set(false)
+                    }
+                }
                 startup = StartupScan(
                     pending, safeMode, queries.identity != null, scan::start,
                     { result ->
@@ -234,28 +235,17 @@ class ApplicationLoaderProfile : LoaderProfile {
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
                 endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, { ReportFacts.read(app) }, log::text, { saveReport(app, it, log) }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)) + Templates.endpoints(store) { mainThread.runAndWait {} })
-                queries.listen { backend?.emit("queries.changed") }
+                queries.listen { state ->
+                    backend?.emit("queries.changed")
+                    if (showProgress.get()) mainThread.post { dialog.changed(state) }
+                }
                 backend = AppBridgeBackend(
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                val environment = UiEnvironment(
-                    backend = backend,
-                    resources = { resources.resources },
-                    night = { store.current.theme.night },
-                    debuggable = BuildConfig.DEBUG,
-                    restart = restart,
-                    needsWelcome = { store.current.global[UiSettings.WELCOMED_KEY] != true },
-                ) {
+                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG, restart) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
-                }
-                UiEnvironment.current = environment
-                if (pending) {
-                    environment.onWelcomeClosed = dialog::recheck
-                    store.addListener { changed ->
-                        if (changed.global[UiSettings.WELCOMED_KEY] == true) mainThread.post { dialog.recheck() }
-                    }
                 }
             }
             store.addListener { changed ->

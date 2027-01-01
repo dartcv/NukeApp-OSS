@@ -150,6 +150,7 @@ class FakeScope(private val results: Map<out Query, Any> = emptyMap()) : Feature
             dialogs += create()
             return object : OpenDialog {
                 override fun setText(text: String) = Unit.also { dialogTexts += text }
+                override fun setProgress(progress: Float) = Unit
                 override fun close() = Unit
             }
         }

@@ -143,8 +143,8 @@ override fun FeatureScope.install() {
 
 | ID | 位置 | 作用 |
 |---|---|---|
-| `system.settings_entry` | `:ui` | 在抖音设置页加一行入口，打开配置界面；首次启动弹出欢迎对话框（见 [10](10-webui.md#2-入口与容器)） |
-| `system.init` | `:app` | 后台扫描、扫描结果弹窗、重启提示 |
+| `system.settings_entry` | `:ui` | 在抖音设置页加一行入口，打开配置界面（见 [10](10-webui.md#2-入口与容器)） |
+| `system.init` | `:app` | 启动时的查找进度对话框、扫描结果弹窗、重启提示 |
 
 ## 9. 默认值与分类
 

@@ -18,6 +18,8 @@ class DialogContent(
     val onItem: (Int) -> Unit = {},
     /** The user closed it, or tapped a button without an action. */
     val onCancel: () -> Unit = {},
+    /** A bar from 0 to 1 under the text while work is under way; null hides it. */
+    val progress: Float? = null,
 ) {
     /** What the page tells: the place of a button, or null for a tap on the one item in [chosen]. */
     fun answer(button: Int?, chosen: List<Int>) {
@@ -36,6 +38,9 @@ data class DetailSection(val title: String, val rows: List<DetailRow>)
 /** A dialog on the screen. Main thread. */
 interface OpenDialog {
     fun setText(text: String)
+
+    /** Moves the progress bar, 0 to 1. */
+    fun setProgress(progress: Float)
 
     /** Takes it away without an answer; nothing of its content is called. */
     fun close()

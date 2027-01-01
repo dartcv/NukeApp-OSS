@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type { DialogContent } from "../bridge/protocol";
 import { useApp } from "../context";
-import { type Action, CheckRow, Dialog, Group, Icon, Row, TextField } from "../nukeui";
+import { type Action, CheckRow, Dialog, Group, Icon, Progress, Row, TextField } from "../nukeui";
 import { copy } from "./copy";
 import { search } from "./details";
 
 /** The page as one dialog over Douyin. A feature says what is in it and gets the answer. */
 export function Question({ dialog }: { dialog: DialogContent }) {
   const { store } = useApp();
-  const { title, text, items, limit, sections, note, buttons } = dialog;
+  const { title, text, items, limit, sections, note, buttons, progress } = dialog;
   const [chosen, setChosen] = useState<number[]>([]);
   const toggle = (i: number, on: boolean) => setChosen(on ? [...chosen, i] : chosen.filter((c) => c !== i));
   const actions = buttons.map((b, i): Action => ({
@@ -19,6 +19,7 @@ export function Question({ dialog }: { dialog: DialogContent }) {
       {(leave) => (
         <>
           {text && <p className="nk-say said">{text}</p>}
+          {typeof progress === "number" && <Progress value={progress} />}
           {items.length > 0 && (
             <Group lines={14}>
               {items.map((item, i) => {

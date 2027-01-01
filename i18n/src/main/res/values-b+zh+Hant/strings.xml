@@ -811,6 +811,8 @@
     <string name="web_queries_stopped">尋找沒有完成，下次啟動抖音時會重試</string>
     <string name="web_rescan">重新掃描</string>
     <string name="web_info_identity">抖音程式碼識別碼</string>
+    <string name="scan_analyzing_title">正在分析 Dex</string>
+    <string name="scan_analyzing">正在進行 Dex 分析[%1$d/%2$d]</string>
     <string name="scan_title">模組已完成適配</string>
     <string name="scan_all_found">目前抖音版本所需的程式碼已全部找到。</string>
     <string name="scan_some_missing">目前抖音版本中有 %1$d 處所需程式碼沒有找到，相關功能無法使用。可在模組設定的診斷頁檢視。</string>

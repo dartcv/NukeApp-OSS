@@ -55,7 +55,6 @@ internal class UiSettings(private val config: ConfigStore, private val backgroun
     }
 
     companion object {
-        const val WELCOMED_KEY = "ui.welcomed"
         private const val NOTHING = """{"type":"object","additionalProperties":false}"""
         private const val MAX_PICTURE = 8 shl 20
         private const val MAX_RECENT = 12
@@ -75,7 +74,7 @@ internal class UiSettings(private val config: ConfigStore, private val backgroun
             number("backgroundDim", "ui.background_dim", 0..100, 0),
             number("cardOpacity", "ui.card_opacity", 20..100, 100),
             switch("cardBlur", "ui.card_blur"),
-            switch("welcomed", WELCOMED_KEY),
+            switch("welcomed", "ui.welcomed"),
         )
         private val SCHEMA =
             """{"type":"object","properties":{${SETTINGS.joinToString(",") { "\"${it.name}\":${it.schema}" }}},"required":[],"additionalProperties":false}"""

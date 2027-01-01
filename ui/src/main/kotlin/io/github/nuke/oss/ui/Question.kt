@@ -12,6 +12,8 @@ class Question(private val content: DialogContent, private val run: (() -> Unit)
     /** Changes while the page may still be starting. */
     @Volatile
     var text: String = content.text
+    @Volatile
+    var progress: Float? = content.progress
     private var isDecided = false
     private var isGone = false
 
@@ -39,4 +41,5 @@ class Question(private val content: DialogContent, private val run: (() -> Unit)
     internal fun toJson(): JSONObject = JSONObject().put("title", content.title).put("text", text).put("items", JSONArray(content.items)).put("limit", content.limit)
         .put("sections", JSONArray(content.sections.map { section -> JSONObject().put("title", section.title).put("rows", JSONArray(section.rows.map { JSONArray(listOf(it.label, it.value)) })) }))
         .put("note", content.note).put("buttons", JSONArray(content.buttons.map { JSONObject().put("text", it.text).put("main", it.isMain) }))
+        .put("progress", progress ?: JSONObject.NULL)
 }

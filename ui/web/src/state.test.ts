@@ -250,25 +250,6 @@ test("the module's own app loads nothing from the host", async () => {
   expect(store.get().notice).toMatchObject({ key: "web_host_missing" });
 });
 
-test("the first-start welcome loads only the settings and closes after it is answered", async () => {
-  init = async () => ({ mode: "welcome", info: {}, language: "system", strings: {}, theme: "light", insets: {} });
-  const starting = store.start();
-  await settle();
-  take("module.settings.get").resolve({ welcomed: false, hasBackground: true });
-  await starting;
-  expect(store.get()).toMatchObject({ phase: "ready", mode: "welcome", settings: { welcomed: false }, background: null });
-  expect(calls).toEqual([]);
-  listeners["queries.changed"]!({});
-  await settle();
-  expect(calls).toEqual([]);
-  const finishing = store.finishWelcome();
-  await settle();
-  take("module.settings.set").resolve({ welcomed: true, hasBackground: false });
-  await finishing;
-  expect(store.get().settings?.welcomed).toBe(true);
-  expect(closed).toBe(1);
-});
-
 test("a dialog loads no more than the look, follows its text and gives one answer", async () => {
   const dialog = { title: "T", text: "10", items: ["a"], limit: 0, sections: [], note: "", buttons: [] };
   init = async () => ({ mode: "dialog", info: {}, language: "system", strings: {}, theme: "light", insets: {}, dialog });
@@ -278,9 +259,10 @@ test("a dialog loads no more than the look, follows its text and gives one answe
   await starting;
   expect(store.get()).toMatchObject({ phase: "ready", dialog, settings: { accent: "#123456" } });
   listeners["ui.dialogText"]!({ text: "9" });
+  listeners["ui.dialogProgress"]!({ progress: 0.5 });
   listeners["queries.changed"]!({});
   await settle();
-  expect(store.get().dialog).toEqual({ ...dialog, text: "9" });
+  expect(store.get().dialog).toEqual({ ...dialog, text: "9", progress: 0.5 });
   expect(calls).toEqual([]);
   const answers: unknown[] = [];
   answer = async (params) => (answers.push(params), null);

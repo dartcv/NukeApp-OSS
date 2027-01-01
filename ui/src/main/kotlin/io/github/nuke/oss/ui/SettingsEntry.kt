@@ -28,27 +28,7 @@ class SettingsEntry : FeatureEntry {
         val launcher = SettingsLauncher(::failed) { activity, onClosed ->
             PageDialog(activity, checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }, pictures, question = null, onClosed).also { it.show() }
         }
-        val welcome = WelcomeLauncher(
-            needed = {
-                val environment = UiEnvironment.current
-                environment != null && environment.welcomePending && environment.needsWelcome()
-            },
-            onFailure = ::failed,
-            onGone = {
-                UiEnvironment.current?.let { environment ->
-                    environment.welcomePending = false
-                    environment.onWelcomeClosed?.invoke()
-                }
-            },
-            open = { activity, onClosed ->
-                val environment = checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" }
-                PageDialog(activity, environment, pictures = null, question = null, onClosed = onClosed, welcome = true).also { it.show() }
-            },
-        )
-        UiEnvironment.current?.let { environment ->
-            environment.open = launcher::openOn
-            environment.welcomePending = environment.needsWelcome()
-        }
+        UiEnvironment.current?.open = launcher::openOn
         val row = RowOnPage(launcher::openOn)
         val activity = Activity::class.java
         after(
@@ -64,13 +44,8 @@ class SettingsEntry : FeatureEntry {
             // The page may fill itself only now.
             row.show(arg(0), last = true)
             launcher.onResumed(arg(0))
-            if (!launcher.isShowing) welcome.onResumed(arg(0))
         }
-        after(instrumentation("callActivityOnPause", activity)) { welcome.onPaused(arg(0)) }
-        after(instrumentation("callActivityOnDestroy", activity)) {
-            launcher.onDestroyed(arg(0))
-            welcome.onDestroyed(arg(0))
-        }
+        after(instrumentation("callActivityOnDestroy", activity)) { launcher.onDestroyed(arg(0)) }
     }
 
     /** The row in Douyin's settings. It is a convenience: when the page has another shape, only the fallback entry remains. */
