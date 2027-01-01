@@ -1,23 +1,47 @@
 import { useEffect, useState } from "react";
 import type { FeatureOption, PeerEntry } from "../bridge/protocol";
 import { useApp } from "../context";
-import { CheckRow, Dialog, Group, Row, TextField } from "../nukeui";
+import { CheckRow, Dialog, Group, Row, Segments, TextField } from "../nukeui";
 import { describe } from "../state";
 import { type EditorProps, useTexts } from "./Options";
 
 type PeerOption = Extract<FeatureOption, { kind: "peer_list" }>;
 type PeerNumbersOption = Extract<FeatureOption, { kind: "peer_numbers" }>;
 
-/** What to show: the chosen ones first, those that Douyin does not list any more among them. */
-export function peerRows(peers: PeerEntry[], first: string[], groups: boolean, search: string): (PeerEntry & { known: boolean })[] {
-  const byId = new Map(peers.map((p) => [p.id, p]));
+export type PeerSort = "days" | "selected" | "name";
+export type PeerTab = "friends" | "groups";
+export type PeerRow = PeerEntry & { known: boolean };
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * One tab of a picker: friends or groups, narrowed by the search and in the chosen order. A chosen ID that Douyin
+ * does not list any more stays in the tab its ID points to, so it can still be cleared.
+ */
+export function peerRows(
+  peers: PeerEntry[],
+  chosen: string[],
+  groups: boolean,
+  search: string,
+  sort: PeerSort = "days",
+  tab: PeerTab = "friends",
+): PeerRow[] {
+  const chosenSet = new Set(chosen);
+  const known = new Set(peers.map((p) => p.id));
+  const orphans: PeerRow[] = [...chosenSet].filter((id) => !known.has(id)).map((id) => ({
+    id, name: id, group: !id.includes(":"), streakDays: 0, known: false,
+  }));
+  const all: PeerRow[] = [...peers.map((p) => ({ ...p, known: true })), ...orphans];
   const needle = search.trim().toLowerCase();
-  const chosen = first.map((id) => {
-    const peer = byId.get(id);
-    return peer ? { ...peer, known: true } : { id, name: id, group: !id.includes(":"), streakDays: 0, known: false };
-  });
-  const others = peers.filter((p) => !first.includes(p.id) && (groups || !p.group)).map((p) => ({ ...p, known: true }));
-  return [...chosen, ...others].filter((p) => p.name.toLowerCase().includes(needle));
+  const matches = (p: PeerRow) => needle === "" || p.name.toLowerCase().includes(needle) || p.id.toLowerCase().includes(needle);
+  const inTab = (p: PeerRow) => groups ? p.group === (tab === "groups") : !p.group || chosenSet.has(p.id);
+  const days = (p: PeerRow) => (p.known ? p.streakDays : -1);
+  const byName = (a: PeerRow, b: PeerRow) => compare(a.name, b.name) || compare(a.id, b.id);
+  const byDays = (a: PeerRow, b: PeerRow) => days(b) - days(a) || byName(a, b);
+  const comparator = sort === "days" ? byDays
+    : sort === "selected" ? (a: PeerRow, b: PeerRow) => Number(chosenSet.has(b.id)) - Number(chosenSet.has(a.id)) || byDays(a, b)
+    : byName;
+  return all.filter((p) => inTab(p) && matches(p)).sort(comparator);
 }
 
 const SHOWN = 200;
@@ -34,12 +58,12 @@ function usePeers() {
   useEffect(load, [store]);
   const notice = error !== null ? <Row title={t("web_load_failed")} subtitle={`${t("web_peers_failed")} ${error}`} onClick={load} />
     : peers === null && <Row title={t("web_peers_loading")} />;
-  return { peers: peers ?? [], notice };
+  return { peers: peers ?? [], loaded: peers !== null, notice };
 }
 
 function useAbout() {
   const { t } = useApp();
-  return (p: PeerEntry & { known: boolean }) =>
+  return (p: PeerRow) =>
     !p.known ? t("web_peers_unknown") : p.group ? t("web_peers_group") : p.streakDays > 0 && t("web_peers_streak", p.streakDays);
 }
 
@@ -48,24 +72,62 @@ const Search = ({ value, onChange }: { value: string; onChange(value: string): v
   return <TextField label={t("web_peers_search")} placeholder={t("web_peers_search")} icon="search" value={value} onChange={onChange} clear={t("web_clear")} />;
 };
 
+/** The tabs, the sort order and the search above a list of friends and groups. */
+function PeerTools({ groups, tab, onTab, sort, onSort, search, onSearch }: {
+  groups: boolean;
+  tab: PeerTab;
+  onTab(tab: PeerTab): void;
+  sort: PeerSort;
+  onSort(sort: PeerSort): void;
+  search: string;
+  onSearch(search: string): void;
+}) {
+  const { t } = useApp();
+  const tabs: { value: PeerTab; text: string }[] = [
+    { value: "friends", text: t("web_peers_friends") },
+    { value: "groups", text: t("web_peers_groups") },
+  ];
+  const sorts: { value: PeerSort; text: string }[] = [
+    { value: "days", text: t("web_peers_sort_days") },
+    { value: "selected", text: t("web_peers_sort_selected") },
+    { value: "name", text: t("web_peers_sort_name") },
+  ];
+  return (
+    <div className="peer-tools">
+      {groups && <Segments label={t("web_peers_list")} value={tab} options={tabs} onChange={onTab} />}
+      <Segments label={t("web_peers_sort")} value={sort} options={sorts} onChange={onSort} />
+      <Search value={search} onChange={onSearch} />
+    </div>
+  );
+}
+
+function emptyKey(groups: boolean, tab: PeerTab, search: string) {
+  if (search.trim()) return "web_peers_no_match" as const;
+  return groups && tab === "groups" ? "web_peers_no_groups" as const : "web_peers_no_friends" as const;
+}
+
 /** Ticks friends and groups; what is chosen comes in the order of ticking. */
 export function PeerPicker({ chosen, groups, limit, onChange }: { chosen: string[]; groups: boolean; limit: number; onChange(chosen: string[]): void }) {
   const { t } = useApp();
-  const { peers, notice } = usePeers();
+  const { peers, loaded, notice } = usePeers();
   const about = useAbout();
   const [search, setSearch] = useState("");
-  // The chosen ones stand where they were when this opened, so that no row moves under the finger.
-  const [first] = useState(chosen);
-  const rows = peerRows(peers, first, groups, search);
+  const [sort, setSort] = useState<PeerSort>("days");
+  const [tab, setTab] = useState<PeerTab>("friends");
+  const rows = peerRows(peers, chosen, groups, search, sort, tab);
   const toggle = (id: string, on: boolean) => onChange(on ? [...chosen, id] : chosen.filter((x) => x !== id));
+  const empty = loaded && rows.length === 0;
   return (
     <>
-      <Search value={search} onChange={setSearch} />
+      <PeerTools groups={groups} tab={tab} onTab={setTab} sort={sort} onSort={setSort} search={search} onSearch={setSearch} />
       <Group>
         {notice}
+        {empty && <Row title={t(emptyKey(groups, tab, search))} />}
         {rows.slice(0, SHOWN).map((p) => <CheckRow key={p.id} title={p.name} subtitle={about(p)} on={chosen.includes(p.id)} onChange={(on) => toggle(p.id, on)} />)}
       </Group>
-      <p className={`nk-hint ${chosen.length > limit ? "wrong" : ""}`}>{rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_limit", limit)}</p>
+      <p className={`nk-hint ${chosen.length > limit ? "wrong" : ""}`}>
+        {t("web_option_chosen", chosen.length)} · {rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_limit", limit)}
+      </p>
     </>
   );
 }
@@ -105,15 +167,21 @@ const isNumber = (text: string, min: number, max: number) => /^\d+$/.test(text) 
 export function PeerNumbersEditor({ featureId, option, onChange, onClose }: EditorProps<PeerNumbersOption>) {
   const { t } = useApp();
   const { title, subtitle } = useTexts(featureId, option);
-  const { peers, notice } = usePeers();
+  const { peers, loaded, notice } = usePeers();
   const about = useAbout();
   const [numbers, setNumbers] = useState(() => numbersOf(option.value));
   const [search, setSearch] = useState("");
+  // The chats that already have a number come first, as they do in the feature's list.
+  const [sort, setSort] = useState<PeerSort>("selected");
+  const [tab, setTab] = useState<PeerTab>("friends");
   const entries = entriesOf(numbers, option.min, option.max);
   const wrong = entries === null || entries.length > option.maxItems;
   const same = entries !== null && [...entries].sort().join() === [...option.value].sort().join();
+  // The IDs that had a number when the dialog opened; they stay where they are while a new one is typed.
   const first = Object.keys(numbersOf(option.value)).filter((id) => id !== EVERY);
-  const rows = peerRows(peers, first, option.groups, search);
+  const rows = peerRows(peers, first, option.groups, search, sort, tab);
+  const filled = Object.values(numbers).filter((text) => text.trim() !== "").length;
+  const empty = loaded && rows.length === 0;
   const field = (id: string, name: string, keep: string) => (
     <div className="nk-number">
       <TextField
@@ -128,14 +196,15 @@ export function PeerNumbersEditor({ featureId, option, onChange, onClose }: Edit
       actions={[{ text: t("web_cancel") }, { text: t("web_confirm"), tone: "accent", disabled: same || wrong, run: () => onChange(entries!) }]}
     >
       {subtitle && <p className="nk-hint">{subtitle}</p>}
-      <Search value={search} onChange={setSearch} />
+      <PeerTools groups={option.groups} tab={tab} onTab={setTab} sort={sort} onSort={setSort} search={search} onSearch={setSearch} />
       <Group>
         <Row title={t("web_peers_every")} tail={field(EVERY, t("web_peers_every"), t("web_peers_keep"))} />
         {notice}
+        {empty && <Row title={t(emptyKey(option.groups, tab, search))} />}
         {rows.slice(0, SHOWN).map((p) => <Row key={p.id} title={p.name} subtitle={about(p)} tail={field(p.id, p.name, numbers[EVERY]?.trim() || t("web_peers_keep"))} />)}
       </Group>
       <p className={`nk-hint ${wrong ? "wrong" : ""}`}>
-        {rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_number_range", option.min, option.max)}
+        {t("web_peers_numbers", filled)} · {rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_number_range", option.min, option.max)}
       </p>
     </Dialog>
   );
