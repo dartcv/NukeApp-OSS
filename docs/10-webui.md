@@ -14,6 +14,8 @@
 - 备用入口：不依赖任何查询，只依赖 Android 框架类。模块经 `Instrumentation.callActivityOnCreate` 与 `callActivityOnNewIntent` 观察宿主的所有 Activity，发现 Intent 带有 extra `io.github.nuke.oss.open_settings=true` 时，在下一个恢复到前台的 Activity 上打开配置界面（抖音已在运行时 extra 会走 `onNewIntent`）。触发方式有两种：模块自身 App 里的"在抖音中打开设置"按钮（用抖音的启动 Intent 加上该 extra，模块清单需用 `<queries>` 声明抖音包名）；没有安装 APK 的 Zygisk 用户执行 `adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.ss.android.ugc.aweme --ez io.github.nuke.oss.open_settings true`。这样即使查询全部失败，用户仍能打开诊断页。
 - 打开设置不改变任何配置，所以不校验是谁发出的 Intent。
 
+**首次启动**：`ui.welcomed` 还没有记下时，主进程在第一个可见的宿主 Activity 上自动打开只含欢迎对话框的同一页面（`ui.init` 返回 `mode = welcome`），不用先进入配置界面；页面随 Activity 暂停交给下一个 Activity，回答后记下 `ui.welcomed` 并关闭。它关闭前，扫描结果弹窗等着，避免两个对话框叠在一起。
+
 **容器**：点击入口后，在当前 Activity 上打开全屏 `Dialog`，内含一个 WebView。
 
 - 不需要声明 Activity，不需要 Instrumentation Hook，三种加载方式都可用。
@@ -89,7 +91,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 | 外观 | 主题（跟随系统 / 浅色 / 深色）、语言（跟随系统 / 简体中文 / 繁體中文 / English）、强调色、点击振动；背景图片及其模糊、压暗、卡片不透明度与卡片模糊 |
 | 关于 | 模块、抖音、加载方式与框架的版本，宿主代码身份，Zygisk 启动记录，源代码与频道的链接（端点 `module.link.open` 只接受这两个名字，不接受网址）。从这里打开开源许可页：每个第三方组件一行，点开是许可全文 |
 
-第一次打开配置界面时有一个欢迎对话框，可以选语言和一组要开启的功能（`Templates.kt`：基础、推荐，默认不开启）。模板里的功能不需要先设选项，不影响别人看到的内容，也不以用户的名义发送任何东西，由测试对照功能目录检查。应用模板只开启功能，不关闭也不改选项。关闭对话框后记下 `ui.welcomed`，不再询问。首次扫描完成的提示里也有“模块设置”按钮。
+欢迎对话框可以选语言和一组要开启的功能（`Templates.kt`：基础、推荐，默认不开启）。模板里的功能不需要先设选项，不影响别人看到的内容，也不以用户的名义发送任何东西，由测试对照功能目录检查。应用模板只开启功能，不关闭也不改选项。首次启动时它自动出现；如果还没记下 `ui.welcomed` 就从设置入口打开配置界面，页面里也会显示同一个对话框。关闭对话框后记下 `ui.welcomed`，不再询问。首次扫描完成的提示里也有“模块设置”按钮。
 
 关闭配置界面时，如果功能的开关或选项和打开时不一样，或者安全模式等新增了需要重启才生效的更改，会先问一次是否重启抖音。支持热切换的功能也算：它们的 Hook 立即生效，但抖音已经显示或缓存的内容不一定跟着变。改了又改回去的、没存成功的、打开之前就在等待重启的不算；主题、语言、MCP 等当场生效的设置也不算。
 
@@ -146,7 +148,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 
 ## 10. 开发与调试
 
-- 浏览器开发：`npm run dev`，使用 `src/mock/main.tsx` 模拟 Bridge，假数据也在其中，字符串来自三份 `strings.xml` 生成的 JSON（只用于开发）。查询参数 `theme=dark`、`lang=en`、`empty`、`fail`、`damaged`、`standalone` 切换场景，`dialog=ask`（或 `items`、`many`、`details`）显示第 11 节的对话框，`open=消息|chat.auto_read` 依次点击含有这些文字的按钮。
+- 浏览器开发：`npm run dev`，使用 `src/mock/main.tsx` 模拟 Bridge，假数据也在其中，字符串来自三份 `strings.xml` 生成的 JSON（只用于开发）。查询参数 `theme=dark`、`lang=en`、`empty`、`fail`、`damaged`、`standalone`、`mode=welcome`（只显示首次欢迎对话框）切换场景，`dialog=ask`（或 `items`、`many`、`details`）显示第 11 节的对话框，`open=消息|chat.auto_read` 依次点击含有这些文字的按钮。
 - 设备调试：调试构建中用 `chrome://inspect` 连接抖音内的 WebView。
 - 类型检查：`tsc --noEmit` 作为构建的一部分；Bridge 消息类型在 `src/bridge/protocol.ts` 中定义。
 

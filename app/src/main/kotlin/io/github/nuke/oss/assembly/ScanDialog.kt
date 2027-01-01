@@ -11,11 +11,19 @@ import io.github.nuke.oss.ui.UiEnvironment
 import io.github.nuke.oss.ui.show
 
 /** Shows a [ScanNotice] inside the host. A failure here must not reach the host. */
-internal class ScanDialog(private val environment: () -> UiEnvironment, private val onFailure: (Throwable) -> Unit) : Application.ActivityLifecycleCallbacks {
-    private val notice = ScanNotice<Activity>({ !it.isFinishing && !it.isDestroyed }, ::show)
+internal class ScanDialog(
+    private val environment: () -> UiEnvironment,
+    /** While this says yes, the notice waits (the first-start welcome is in front). */
+    private val blocked: () -> Boolean = { false },
+    private val onFailure: (Throwable) -> Unit,
+) : Application.ActivityLifecycleCallbacks {
+    private val notice = ScanNotice<Activity>({ !it.isFinishing && !it.isDestroyed && !blocked() }, ::show)
 
     /** Main thread. */
     fun finished(content: ScanNotice.Content) = contained { notice.finished(content) }
+
+    /** Main thread. Tries again after what held the notice back is gone. */
+    fun recheck() = contained { notice.recheck() }
 
     override fun onActivityResumed(activity: Activity) = contained { notice.resumed(activity) }
     override fun onActivityPaused(activity: Activity) = notice.paused(activity)

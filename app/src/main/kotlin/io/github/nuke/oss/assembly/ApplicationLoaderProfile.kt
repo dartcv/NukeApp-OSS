@@ -191,7 +191,13 @@ class ApplicationLoaderProfile : LoaderProfile {
                     recorder.contained("system.boot_marker", Unit) { guard.finish() }
                     recorder.contained("system.restart", Unit) { HostRestart.restart(it) }
                 }
-                val dialog = ScanDialog({ checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } }) {
+                val dialog = ScanDialog(
+                    environment = { checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } },
+                    blocked = {
+                        val current = UiEnvironment.current
+                        current != null && current.welcomePending && current.needsWelcome()
+                    },
+                ) {
                     recorder.record(OwnerType.SYSTEM, "system.init", FailurePhase.STARTUP, it)
                     Log.e("scan_notice_failed", it)
                 }
@@ -233,9 +239,23 @@ class ApplicationLoaderProfile : LoaderProfile {
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG, restart) {
+                val environment = UiEnvironment(
+                    backend = backend,
+                    resources = { resources.resources },
+                    night = { store.current.theme.night },
+                    debuggable = BuildConfig.DEBUG,
+                    restart = restart,
+                    needsWelcome = { store.current.global[UiSettings.WELCOMED_KEY] != true },
+                ) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
+                }
+                UiEnvironment.current = environment
+                if (pending) {
+                    environment.onWelcomeClosed = dialog::recheck
+                    store.addListener { changed ->
+                        if (changed.global[UiSettings.WELCOMED_KEY] == true) mainThread.post { dialog.recheck() }
+                    }
                 }
             }
             store.addListener { changed ->

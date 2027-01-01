@@ -45,10 +45,11 @@ let features: Feature[] = query.has("empty") ? [] : [
   ...["playback", "quality", "video", "gestures", "danmaku", "ads", "comments", "chat_extras", "profile", "wellbeing", "system", "other"].map((category): Feature => ({ ...base, id: `${category}.sample`, category, status: "DISABLED", enabled: false })),
   { ...base, id: "privacy.hide_typing", category: "privacy", status: "PENDING", enabled: true },
 ];
+const welcomeOnly = query.get("mode") === "welcome" || query.has("welcomeOnly");
 let settings: Settings = { language: (query.get("lang") ?? "system") as Settings["language"], developerMode: query.has("dev"), haptics: false,
   theme: (query.get("theme") ?? "light") as Settings["theme"], accent: query.get("accent") && `#${query.get("accent")}`, recentAccents: ["#123456", "#FEDCBA"],
   backgroundBlur: Number(query.get("blur") ?? 0), backgroundDim: Number(query.get("dim") ?? 0), cardOpacity: Number(query.get("card") ?? 100), cardBlur: query.has("cardblur"),
-  welcomed: !query.has("welcome"), hasBackground: query.has("picture") };
+  welcomed: welcomeOnly ? false : !query.has("welcome"), hasBackground: query.has("picture") };
 let diagnostics: Diagnostics = { safeMode: false, safeModeNextStart: false, failures: query.has("empty") ? [] : [{
   ownerType: "FEATURE", ownerId: "feed.auto_like", phase: "BEFORE_CALLBACK", errorClass: "java.lang.NoSuchMethodError", message: "x",
   stackTrace: `java.lang.NoSuchMethodError: ${"com.example.VeryLongClassName".repeat(6)}\n${"\tat a.b.C.d(C.kt:1)\n".repeat(30)}`,
@@ -197,7 +198,7 @@ const bridge = {
     if (query.has("fail")) throw new BridgeFailure("TIMEOUT", "No answer to ui.init");
     if (method === "ui.init") {
       return {
-        mode: dialog ? "dialog" : query.has("standalone") ? "standalone" : "host", dialog, language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
+        mode: dialog ? "dialog" : welcomeOnly ? "welcome" : query.has("standalone") ? "standalone" : "host", dialog, language: settings.language, strings: strings[settings.language === "system" ? "zh-Hans" : settings.language],
         theme: query.get("theme") ?? "light", insets: { top: 24, bottom: 16 },
         info: { version: "0.1.0", buildId: "0.1.0+1-2cab10d", buildType: "mock", loader: "ZYGISK", framework: "Zygisk/LSPlant", frameworkApi: 0, hostVersion: "39.8.0",
           zygiskRecord: "pre_ok\nartifacts_written\nclassloader_ok\nnatives_registered\nbootstrap_returned" },

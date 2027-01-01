@@ -48,4 +48,18 @@ class ScanNoticeTest {
         notice.finished(content)
         assertEquals(listOf("chat"), shown.map { it.first })
     }
+
+    @Test fun aHeldBackNoticeShowsOnceTheBlockerIsGone() {
+        var blocked = true
+        val visible = mutableListOf<String>()
+        val waiting = ScanNotice<String>({ !blocked }) { activity, _ -> visible += activity }
+        waiting.resumed("main")
+        waiting.finished(content)
+        assertEquals(0, visible.size)
+        blocked = false
+        waiting.recheck()
+        assertEquals(listOf("main"), visible)
+        waiting.recheck()
+        assertEquals(1, visible.size)
+    }
 }

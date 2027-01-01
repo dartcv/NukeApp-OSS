@@ -99,7 +99,7 @@ export class Store {
     }));
     this.bridge.on("status.changed", coalesced(() => this.attempt(() => this.loadApp())));
     this.bridge.on("queries.changed", coalesced(() => this.attempt(async () => {
-      if (this.state.dialog) return;
+      if (this.state.dialog || this.state.mode === "welcome") return;
       await this.loadQueries();
       // Features follow the results only once the scan has ended.
       if (this.state.queries?.scan.state !== "RUNNING") {
@@ -116,7 +116,8 @@ export class Store {
       await this.reload();
       this.waiting = this.waitingNow();
       this.opened = new Map(this.state.features?.map((f) => [f.id, chosen(f)]));
-    } else if (this.state.dialog) await this.attempt(() => this.loadSettings());
+    } else if (this.state.mode === "welcome") await this.attempt(() => this.loadSettings());
+    else if (this.state.dialog) await this.attempt(() => this.loadSettings());
     else await Promise.all([this.attempt(() => this.loadSettings()), this.attempt(() => this.loadApp())]);
     this.set({ phase: "ready" });
   }
@@ -191,7 +192,7 @@ export class Store {
   private async loadSettings() {
     const settings = await endpoint(this.bridge, "module.settings.get", {});
     this.set({ settings });
-    if (!settings.hasBackground || this.state.dialog) this.set({ background: null });
+    if (!settings.hasBackground || this.state.dialog || this.state.mode === "welcome") this.set({ background: null });
     else if (this.state.background === null) this.set({ background: (await endpoint(this.bridge, "module.background.get", {})).data });
   }
 
@@ -261,6 +262,13 @@ export class Store {
   }
 
   setLanguage = (language: Language) => this.setSettings({ language });
+
+  /** Saves that the welcome was answered; the page that showed only it then closes. */
+  finishWelcome(): Promise<void> {
+    return this.setSettings({ welcomed: true }).then(() => {
+      if (this.state.mode === "welcome") this.close();
+    });
+  }
 
   clearFailures(owner: { ownerType: string; ownerId: string } | null): Promise<void> {
     return this.attempt(async () => {

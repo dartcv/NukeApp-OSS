@@ -27,9 +27,10 @@ function Shell() {
   const [welcome, setWelcome] = useState(state.settings?.welcomed === false);
   if (state.mode === "standalone") return <Standalone />;
   if (state.dialog) return <Question dialog={state.dialog} />;
+  if (state.mode === "welcome") return <Welcome onClose={() => void store.finishWelcome()} />;
   const welcomed = () => {
     setWelcome(false);
-    void store.setSettings({ welcomed: true });
+    void store.finishWelcome();
   };
   return (
     <>

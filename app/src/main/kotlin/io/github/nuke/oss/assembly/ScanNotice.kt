@@ -28,6 +28,9 @@ internal class ScanNotice<A : Any>(private val usable: (A) -> Boolean, private v
         showIfPossible()
     }
 
+    /** Tries to show what is pending again, after something that held it back is gone. */
+    fun recheck() = showIfPossible()
+
     private fun showIfPossible() {
         val activity = visible?.takeIf(usable) ?: return
         val content = pending ?: return
