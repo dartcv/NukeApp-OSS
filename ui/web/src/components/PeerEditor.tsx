@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureOption, PeerEntry } from "../bridge/protocol";
 import { useApp } from "../context";
-import { CheckRow, Dialog, Group, Row, Segments, TextField } from "../nukeui";
+import { CheckRow, Dialog, Group, Row, SelectRow, TextField } from "../nukeui";
 import { describe } from "../state";
 import { type EditorProps, useTexts } from "./Options";
 
 type PeerOption = Extract<FeatureOption, { kind: "peer_list" }>;
 type PeerNumbersOption = Extract<FeatureOption, { kind: "peer_numbers" }>;
 
-export type PeerSort = "days" | "selected" | "name";
+export type PeerSort = "days" | "selected";
 export type PeerTab = "friends" | "groups";
 export type PeerRow = PeerEntry & { known: boolean };
 
@@ -29,7 +29,7 @@ export function peerRows(
   const chosenSet = new Set(chosen);
   const known = new Set(peers.map((p) => p.id));
   const orphans: PeerRow[] = [...chosenSet].filter((id) => !known.has(id)).map((id) => ({
-    id, name: id, group: !id.includes(":"), streakDays: 0, known: false,
+    id, name: id, group: !id.includes(":"), streakDays: 0, avatarUrl: null, known: false,
   }));
   const all: PeerRow[] = [...peers.map((p) => ({ ...p, known: true })), ...orphans];
   const needle = search.trim().toLowerCase();
@@ -39,8 +39,7 @@ export function peerRows(
   const byName = (a: PeerRow, b: PeerRow) => compare(a.name, b.name) || compare(a.id, b.id);
   const byDays = (a: PeerRow, b: PeerRow) => days(b) - days(a) || byName(a, b);
   const comparator = sort === "days" ? byDays
-    : sort === "selected" ? (a: PeerRow, b: PeerRow) => Number(chosenSet.has(b.id)) - Number(chosenSet.has(a.id)) || byDays(a, b)
-    : byName;
+    : (a: PeerRow, b: PeerRow) => Number(chosenSet.has(b.id)) - Number(chosenSet.has(a.id)) || byDays(a, b);
   return all.filter((p) => inTab(p) && matches(p)).sort(comparator);
 }
 
@@ -72,7 +71,7 @@ const Search = ({ value, onChange }: { value: string; onChange(value: string): v
   return <TextField label={t("web_peers_search")} placeholder={t("web_peers_search")} icon="search" value={value} onChange={onChange} clear={t("web_clear")} />;
 };
 
-/** The tabs, the sort order and the search above a list of friends and groups. */
+/** The list and sort menus and the search above a list of friends and groups, as in the old picker. */
 function PeerTools({ groups, tab, onTab, sort, onSort, search, onSearch }: {
   groups: boolean;
   tab: PeerTab;
@@ -90,14 +89,15 @@ function PeerTools({ groups, tab, onTab, sort, onSort, search, onSearch }: {
   const sorts: { value: PeerSort; text: string }[] = [
     { value: "days", text: t("web_peers_sort_days") },
     { value: "selected", text: t("web_peers_sort_selected") },
-    { value: "name", text: t("web_peers_sort_name") },
   ];
   return (
-    <div className="peer-tools">
-      {groups && <Segments label={t("web_peers_list")} value={tab} options={tabs} onChange={onTab} />}
-      <Segments label={t("web_peers_sort")} value={sort} options={sorts} onChange={onSort} />
+    <>
+      <Group>
+        {groups && <SelectRow title={t("web_peers_list")} value={tab} options={tabs} onChange={onTab} />}
+        {tab === "friends" && <SelectRow title={t("web_peers_sort")} value={sort} options={sorts} onChange={onSort} />}
+      </Group>
       <Search value={search} onChange={onSearch} />
-    </div>
+    </>
   );
 }
 
@@ -106,11 +106,90 @@ function emptyKey(groups: boolean, tab: PeerTab, search: string) {
   return groups && tab === "groups" ? "web_peers_no_groups" as const : "web_peers_no_friends" as const;
 }
 
+const avatarCache = new Map<string, string>();
+const MAX_AVATARS = 128;
+
+function rememberAvatar(url: string, data: string) {
+  if (avatarCache.size >= MAX_AVATARS && !avatarCache.has(url)) {
+    const oldest = avatarCache.keys().next().value;
+    if (oldest !== undefined) avatarCache.delete(oldest);
+  }
+  avatarCache.set(url, data);
+}
+
+/** Collects the pictures that become visible into small batches, so a long list does not ask for every picture. */
+function useAvatarLoader() {
+  const { store } = useApp();
+  const [version, setVersion] = useState(0);
+  const queue = useRef(new Set<string>());
+  const pending = useRef(new Set<string>());
+  const timer = useRef<number | null>(null);
+  const flush = useCallback(() => {
+    timer.current = null;
+    const urls = [...queue.current].slice(0, 16);
+    for (const url of urls) queue.current.delete(url);
+    if (urls.length === 0) return;
+    const again = () => {
+      if (queue.current.size > 0 && timer.current === null) timer.current = window.setTimeout(flush, 40);
+    };
+    store.loadAvatars(urls).then((found) => {
+      for (const url of urls) pending.current.delete(url);
+      for (const [url, data] of Object.entries(found)) rememberAvatar(url, data);
+      if (Object.keys(found).length > 0) setVersion((n) => n + 1);
+      again();
+    }, () => {
+      for (const url of urls) pending.current.delete(url);
+      again();
+    });
+  }, [store]);
+  const request = useCallback((url: string) => {
+    if (avatarCache.has(url) || pending.current.has(url)) return;
+    pending.current.add(url);
+    queue.current.add(url);
+    if (timer.current === null) timer.current = window.setTimeout(flush, 50);
+  }, [flush]);
+  const get = useCallback((url: string) => avatarCache.get(url), [version]);
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+  return useMemo(() => ({ get, request }), [get, request]);
+}
+
+type AvatarLoader = ReturnType<typeof useAvatarLoader>;
+
+function Avatar({ name, url, loader }: { name: string; url: string | null; loader: AvatarLoader }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const src = url ? loader.get(url) : undefined;
+  const request = loader.request;
+  useEffect(() => {
+    if (!url || src) return;
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      request(url);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        request(url);
+        observer.disconnect();
+      }
+    }, { rootMargin: "120px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [url, src, request]);
+  return (
+    <span ref={ref} className="nk-lead nk-round">
+      {src ? <img src={src} alt="" /> : [...name.trim()][0]?.toUpperCase() ?? "?"}
+    </span>
+  );
+}
+
 /** Ticks friends and groups; what is chosen comes in the order of ticking. */
 export function PeerPicker({ chosen, groups, limit, onChange }: { chosen: string[]; groups: boolean; limit: number; onChange(chosen: string[]): void }) {
   const { t } = useApp();
   const { peers, loaded, notice } = usePeers();
   const about = useAbout();
+  const avatars = useAvatarLoader();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<PeerSort>("days");
   const [tab, setTab] = useState<PeerTab>("friends");
@@ -123,7 +202,12 @@ export function PeerPicker({ chosen, groups, limit, onChange }: { chosen: string
       <Group>
         {notice}
         {empty && <Row title={t(emptyKey(groups, tab, search))} />}
-        {rows.slice(0, SHOWN).map((p) => <CheckRow key={p.id} title={p.name} subtitle={about(p)} on={chosen.includes(p.id)} onChange={(on) => toggle(p.id, on)} />)}
+        {rows.slice(0, SHOWN).map((p) => (
+          <CheckRow
+            key={p.id} title={p.name} subtitle={about(p)} icon={<Avatar name={p.name} url={p.avatarUrl} loader={avatars} />}
+            on={chosen.includes(p.id)} onChange={(on) => toggle(p.id, on)}
+          />
+        ))}
       </Group>
       <p className={`nk-hint ${chosen.length > limit ? "wrong" : ""}`}>
         {t("web_option_chosen", chosen.length)} · {rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_limit", limit)}
@@ -169,6 +253,7 @@ export function PeerNumbersEditor({ featureId, option, onChange, onClose }: Edit
   const { title, subtitle } = useTexts(featureId, option);
   const { peers, loaded, notice } = usePeers();
   const about = useAbout();
+  const avatars = useAvatarLoader();
   const [numbers, setNumbers] = useState(() => numbersOf(option.value));
   const [search, setSearch] = useState("");
   // The chats that already have a number come first, as they do in the feature's list.
@@ -201,7 +286,12 @@ export function PeerNumbersEditor({ featureId, option, onChange, onClose }: Edit
         <Row title={t("web_peers_every")} tail={field(EVERY, t("web_peers_every"), t("web_peers_keep"))} />
         {notice}
         {empty && <Row title={t(emptyKey(option.groups, tab, search))} />}
-        {rows.slice(0, SHOWN).map((p) => <Row key={p.id} title={p.name} subtitle={about(p)} tail={field(p.id, p.name, numbers[EVERY]?.trim() || t("web_peers_keep"))} />)}
+        {rows.slice(0, SHOWN).map((p) => (
+          <Row
+            key={p.id} title={p.name} subtitle={about(p)} icon={<Avatar name={p.name} url={p.avatarUrl} loader={avatars} />}
+            tail={field(p.id, p.name, numbers[EVERY]?.trim() || t("web_peers_keep"))}
+          />
+        ))}
       </Group>
       <p className={`nk-hint ${wrong ? "wrong" : ""}`}>
         {t("web_peers_numbers", filled)} · {rows.length > SHOWN ? t("web_peers_more", rows.length - SHOWN) : t("web_peers_number_range", option.min, option.max)}

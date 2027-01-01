@@ -241,7 +241,7 @@ class ApplicationLoaderProfile : LoaderProfile {
                     { services.im()?.uid },
                 ) { token -> ModuleTools(endpoints.endpoints).tools(token) }
                 mcp = server
-                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, { ReportFacts.read(app) }, log::text, { saveReport(app, it, log) }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink)) + Templates.endpoints(store) { mainThread.runAndWait {} })
+                endpoints = ManagementEndpoints(manager, store, failures, recorder, guard, safeMode, info, mainThread::runAndWait, queries, contracts, server, { AccountCard.read { mainThread.runAndWait(services::account) } }, PeerBook(contracts.dynamic)::read, { RecordBook(File(dir, "features/$it")) }, scan::rescan, UiSettings(store, File(dir, "background")) { mainThread.runAndWait {} }, { ReportFacts.read(app) }, log::text, { saveReport(app, it, log) }, mapOf(DeviceCheck.endpoint(env.artifact), linkEndpoint(app::openLink), "module.peers.avatars" to PeerAvatars.endpoint) + Templates.endpoints(store) { mainThread.runAndWait {} })
                 queries.listen { state ->
                     backend?.emit("queries.changed")
                     if (showProgress.get()) mainThread.post { dialog.changed(state) }

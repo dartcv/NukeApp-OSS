@@ -25,11 +25,15 @@ internal object AccountCard {
     /** Off the main thread: the avatar comes from Douyin's own servers, as Douyin itself loads it. */
     fun read(account: () -> Account?): Map<String, Any?> {
         val current = account() ?: return mapOf("uid" to null, "nick" to null, "avatar" to null)
-        val avatar = current.avatarUrls.take(ATTEMPTS).firstNotNullOfOrNull { url -> download(url)?.let(::dataUrl) }
+        val avatar = current.avatarUrls.take(ATTEMPTS).firstNotNullOfOrNull(::picture)
         // Never the address in the log: it names the picture.
         if (avatar == null) Log.i("own_avatar_missing urls=${current.avatarUrls.size}")
         return mapOf("uid" to current.uid, "nick" to current.nickname, "avatar" to avatar)
     }
+
+    /** One picture from Douyin's own servers as a data URL; null when it cannot be fetched or read. */
+    fun picture(url: String): String? =
+        if (url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)) download(url)?.let(::dataUrl) else null
 
     private fun download(url: String): ByteArray? {
         var connection: HttpURLConnection? = null

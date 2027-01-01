@@ -879,7 +879,6 @@
     <string name="web_peers_sort">排序</string>
     <string name="web_peers_sort_days">火花天数</string>
     <string name="web_peers_sort_selected">已选优先</string>
-    <string name="web_peers_sort_name">名称</string>
     <string name="web_peers_no_match">没有匹配项</string>
     <string name="web_peers_no_friends">没有好友</string>
     <string name="web_peers_no_groups">没有群聊</string>

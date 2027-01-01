@@ -82,7 +82,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 | 页面 | 内容 |
 |---|---|
 | 首页 | 搜索功能；当前账号的资料卡（头像、昵称、用户 ID，点用户 ID 复制）；安全模式开关；按分区排列的功能分类；诊断、MCP、设置、配置备份（导出与导入）、关于的入口 |
-| 分类 | 该分类的功能：开关、锁定标记、"重启后生效"标记，开发者模式下显示功能 ID。点开有选项的功能是选项对话框（按 Schema 通用渲染，一起保存），点开锁定的功能是原因链或失败记录。自己会做事的功能另有"运行记录"；喂小火人的食物从好友的小火人读取后选择；好友分组的头像由页面裁成 128 像素的小图，与选项一起保存。选择好友或群聊的对话框分好友与群聊两栏，可按火花天数、已选优先或名称排序，并按名称或 ID 搜索 |
+| 分类 | 该分类的功能：开关、锁定标记、"重启后生效"标记，开发者模式下显示功能 ID。点开有选项的功能是选项对话框（按 Schema 通用渲染，一起保存），点开锁定的功能是原因链或失败记录。自己会做事的功能另有"运行记录"；喂小火人的食物从好友的小火人读取后选择；好友分组的头像由页面裁成 128 像素的小图，与选项一起保存。选择好友或群聊的对话框用下拉菜单选择好友或群聊、并按火花天数或已选优先排序，按名称或 ID 搜索；好友和群聊显示头像，头像按需下载并以 data URL 缓存 |
 | 诊断 | 重启抖音、诊断报告、设备检测的入口、清除模块数据、各状态的功能数量、失败记录（查看、清除即解锁）、失败的查询、不可用的能力 |
 | MCP | 开关、监听地址与端口、令牌列表与作用域、每个 `DESTRUCTIVE` 能力的允许开关。审计目前只写日志 |
 | 原始请求 | 开发者模式下才有入口。填命令、收件箱类型、可选的字段号和内容（JSON、Hex 或 Base64），经 `protocol.im_send` 发送；发送前显示大小和前 256 字节并确认，同一时间只有一个。响应可以按三种格式查看和复制。JSON 里超出 2^53 的整数由 `bytes.ts` 改写成 `{"$varint":"…"}`，不会被 JavaScript 舍入 |
@@ -123,6 +123,7 @@ Kotlin 推送的通知：`ui.back`、`ui.picturePicked`、`ui.themeChanged`、`u
 - `shouldOverrideUrlLoading` 拒绝一切导航；`shouldInterceptRequest` 对除 `data:` 以外的任何请求返回 403（`loadDataWithBaseURL` 的主文档本身经 `data:` 加载，也会进入这个回调）；页面内声明 CSP：`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:`。
 - WebView 设置：`allowFileAccess = false`、`allowContentAccess = false`、禁止混合内容、关闭地理位置。
 - Bridge 对象只注册在这个 WebView 上。
+- 好友和群聊头像由 `:app` 按需从抖音 CDN 下载、缩小为 data URL 后经 `module.peers.avatars` 交给页面，只在内存中保留最近 128 个；页面本身不访问网络。
 - 只在调试构建中开启 `WebView.setWebContentsDebuggingEnabled(true)`。
 - WebView 只在主进程创建。
 

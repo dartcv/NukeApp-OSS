@@ -83,8 +83,15 @@ const endpoints: { [E in keyof Endpoints]: (input: Endpoints[E][0]) => Endpoints
   "module.account.get": () => (query.has("empty") ? { uid: null, nick: null, avatar: null } : { uid: "10001", nick: "Nuke", avatar }),
   "module.peers.list": () => {
     if (query.has("empty")) throw new BridgeFailure("NOT_READY", "The IM SDK is not logged in");
-    return { peers: [{ id: "0:1:1:2", name: "Alice", group: false, streakDays: 12 }, { id: "0:1:1:3", name: "Bob", group: false, streakDays: 0 }, { id: "7001", name: "Family", group: true, streakDays: 0 }] };
+    return {
+      peers: [
+        { id: "0:1:1:2", name: "Alice", group: false, streakDays: 12, avatarUrl: "https://mock/alice" },
+        { id: "0:1:1:3", name: "Bob", group: false, streakDays: 0, avatarUrl: null },
+        { id: "7001", name: "Family", group: true, streakDays: 0, avatarUrl: "https://mock/family" },
+      ],
+    };
   },
+  "module.peers.avatars": ({ urls }) => ({ avatars: Object.fromEntries(urls.filter((url) => url.startsWith("https://mock/")).map((url) => [url, avatar])) }),
   "module.device.check": () => {
     if (query.has("damaged")) throw new BridgeFailure("INTERNAL", "java.lang.UnsatisfiedLinkError: dlopen failed: library \"libnuke_risk.so\" not found");
     const bad = query.has("alert");

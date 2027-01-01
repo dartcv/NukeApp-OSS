@@ -166,7 +166,15 @@ export interface ImAnswer { status: number | null; error: string | null; body: s
 export interface Template { id: string; features: string[] }
 
 /** A friend or a group, by the id of the conversation. */
-export interface PeerEntry { id: string; name: string; group: boolean; /** 0 without a streak. */ streakDays: number }
+export interface PeerEntry {
+  id: string;
+  name: string;
+  group: boolean;
+  /** 0 without a streak. */
+  streakDays: number;
+  /** A remote picture address; the page asks module.peers.avatars for it as a data URL. */
+  avatarUrl: string | null;
+}
 
 export type DeviceLevel = "ALERT" | "WARN" | "INFO" | "UNKNOWN" | "OK";
 export type FlagKind = "HARD" | "WEAK" | "ENV" | "NOTE";
@@ -207,6 +215,7 @@ export interface Endpoints {
   "module.info.get": [Empty, ModuleInfo];
   "module.account.get": [Empty, Account];
   "module.peers.list": [Empty, { peers: PeerEntry[] }];
+  "module.peers.avatars": [{ urls: string[] }, { avatars: Record<string, string> }];
   "module.device.check": [Empty, DeviceReport];
   /** Sets of features for new users. Applying one only switches on. */
   "module.templates.get": [Empty, { templates: Template[] }];

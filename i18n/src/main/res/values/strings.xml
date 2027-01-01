@@ -880,7 +880,6 @@
     <string name="web_peers_sort">Sort</string>
     <string name="web_peers_sort_days">Streak days</string>
     <string name="web_peers_sort_selected">Selected first</string>
-    <string name="web_peers_sort_name">Name</string>
     <string name="web_peers_no_match">No matches</string>
     <string name="web_peers_no_friends">No friends</string>
     <string name="web_peers_no_groups">No groups</string>

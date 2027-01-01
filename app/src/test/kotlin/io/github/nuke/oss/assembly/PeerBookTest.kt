@@ -31,17 +31,34 @@ class PeerBookTest {
     })
 
     private fun page(field: String, total: Int, vararg ids: String) = CapResult.Ok(
-        JSONObject().put("total", total).put(field, JSONArray(ids.map { JSONObject().put("peer", JSONObject().put("id", it)).put("name", "n$it").apply { if (it == "a") put("streakDays", 9) } })),
+        JSONObject().put("total", total).put(field, JSONArray(ids.map { JSONObject().put("peer", JSONObject().put("id", it)).put("name", "n$it").apply {
+            if (it == "a") put("streakDays", 9)
+            if (it == "b") put("avatarUrl", "https://cdn/b")
+        } })),
     )
 
     @Test fun readsEveryPageOfFriendsAndGroups() {
         answers += listOf(page("friends", 3, "a", "b"), page("friends", 3, "c"), page("groups", 1, "g"))
         assertEquals(
-            listOf("a", "b", "c").map { mapOf("id" to it, "name" to "n$it", "group" to false, "streakDays" to if (it == "a") 9 else 0) } +
-                mapOf("id" to "g", "name" to "ng", "group" to true, "streakDays" to 0),
+            listOf("a", "b", "c").map {
+                mapOf(
+                    "id" to it, "name" to "n$it", "group" to false, "streakDays" to if (it == "a") 9 else 0,
+                    "avatarUrl" to if (it == "b") "https://cdn/b" else null,
+                )
+            } + mapOf("id" to "g", "name" to "ng", "group" to true, "streakDays" to 0, "avatarUrl" to null),
             book.read(),
         )
         assertEquals(listOf("contact.list_friends 0 true", "contact.list_friends 2 true", "group.list 0 true"), asked)
+    }
+
+    @Test fun avatarAddressesAreRestrictedAndBatched() {
+        val ignored = PeerAvatars.endpoint.call(
+            "module.peers.avatars",
+            JSONObject().put("urls", JSONArray(listOf("file:///x", "https://" + "a".repeat(2049)))),
+        )
+        assertEquals(0, ignored.getJSONObject("avatars").length())
+        val tooMany = JSONObject().put("urls", JSONArray(List(17) { "https://cdn/$it" }))
+        assertEquals("INVALID_ARGUMENT", assertThrows(BridgeError::class.java) { PeerAvatars.endpoint.call("module.peers.avatars", tooMany) }.code)
     }
 
     @Test fun anEmptyPageEndsTheList() {

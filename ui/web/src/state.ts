@@ -342,6 +342,11 @@ export class Store {
     return (await endpoint(this.bridge, "module.peers.list", {})).peers;
   }
 
+  /** Pictures from the peers' remote addresses as data URLs; addresses without one are left out. */
+  async loadAvatars(urls: string[]): Promise<Record<string, string>> {
+    return (await endpoint(this.bridge, "module.peers.avatars", { urls })).avatars;
+  }
+
   /** What a feature did on its own; throws when that cannot be read. */
   async loadHistory(id: string): Promise<HistoryEntry[]> {
     return (await endpoint(this.bridge, "module.features.records", { id })).records;

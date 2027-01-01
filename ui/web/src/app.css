@@ -20,4 +20,3 @@
 .flags > * { margin: 4px 0 0 6px; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: 14px; gap: 14px; padding: 14px; }
 .form .nk-segments { margin-bottom: 8px; }
-.peer-tools { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: 8px; gap: 8px; }
