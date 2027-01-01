@@ -130,7 +130,7 @@ object SplashPage : HostClass(SPLASH)
  │    ├─ 全部命中 → 同步解析，正常安装
  │    └─ 有缺失或新增 → 缺失项为 PENDING，依赖它们的能力与功能本次不安装
  └─ 首帧之后（仅当有 PENDING）
-      ├─ 后台线程（低优先级）加载 libdexkit.so 并扫描
+      ├─ 后台线程（低优先级）加载 libdexkit.so；互不依赖的查询并行提交给 DexKit 的共享线程池
       ├─ 设置入口与模块界面显示进度
       ├─ 保存缓存，发布新快照
       ├─ 把失败写入诊断

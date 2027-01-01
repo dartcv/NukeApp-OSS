@@ -11,9 +11,12 @@ import io.github.nuke.oss.query.Query
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.util.concurrent.ConcurrentHashMap
 
 /** Turns cached descriptors into reflection objects of the host's [loader]. Classes are not initialized. */
 class Resolver(private val loader: ClassLoader) {
+    /** One resolver belongs to one loader, so a class name identifies a class here. */
+    private val classes = ConcurrentHashMap<String, Class<*>>()
     /**
      * A Class, Method, Constructor or Field per descriptor; those of known classes need none. A field is there to be read and
      * written, so it is accessible already. Throws ReflectiveOperationException.
@@ -29,7 +32,12 @@ class Resolver(private val loader: ClassLoader) {
         }
     }
 
-    private fun type(name: String): Class<*> = PRIMITIVES[name] ?: Class.forName(name, false, loader)
+    private fun type(name: String): Class<*> {
+        PRIMITIVES[name]?.let { return it }
+        classes[name]?.let { return it }
+        val found = Class.forName(name, false, loader)
+        return classes.putIfAbsent(name, found) ?: found
+    }
 
     private fun executable(d: MemberDescriptor): Executable {
         val parameters = requireNotNull(d.parameters) { "Not a method: $d" }.map(::type)

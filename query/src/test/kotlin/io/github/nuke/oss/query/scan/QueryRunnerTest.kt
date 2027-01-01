@@ -17,6 +17,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class QueryRunnerTest {
     private object Owner : ClassQuery(1, {})
@@ -36,7 +39,7 @@ class QueryRunnerTest {
     private val found = mutableMapOf<Query, (QueryContext) -> List<String>>(
         Owner to { listOf(string) }, Length to { listOf(length) }, Upper to { listOf(upper) },
     )
-    private val scanned = mutableListOf<Query>()
+    private val scanned = Collections.synchronizedList(mutableListOf<Query>())
     private var opened = 0
     private var closed = 0
     private val scanner = {
@@ -71,6 +74,28 @@ class QueryRunnerTest {
 
     @Test fun nodesOutOfOrderAreRejected() {
         assertThrows(IllegalArgumentException::class.java) { runner(len, owner) }
+    }
+
+    @Test fun independentQueriesAreHandedToTheScannerTogether() {
+        val both = CountDownLatch(2)
+        found[Owner] = { both.countDown(); assertTrue(both.await(5, TimeUnit.SECONDS)); listOf(string) }
+        found[Length] = { both.countDown(); assertTrue(both.await(5, TimeUnit.SECONDS)); listOf(length) }
+        val steps = mutableListOf<Pair<Int, Int>>()
+        val result = QueryRunner(
+            listOf(QueryNode("s.Owner", Owner, emptyList()), QueryNode("s.Length", Length, emptyList())),
+            Resolver(javaClass.classLoader!!),
+            workers = 2,
+        ).run(empty, "id", scanner) { done, total -> steps += done to total }
+        assertEquals(QueryStatus.OK, result.getValue("s.Owner").status)
+        assertEquals(QueryStatus.OK, result.getValue("s.Length").status)
+        assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), steps)
+        assertEquals(1 to 1, opened to closed)
+    }
+
+    @Test fun oneWorkerKeepsQueriesOneAfterAnother() {
+        val result = QueryRunner(listOf(owner, len, up), Resolver(javaClass.classLoader!!), workers = 1).run(empty, "id", scanner)
+        assertEquals(listOf(Owner, Length, Upper), scanned.toList())
+        assertEquals(QueryStatus.OK, result.getValue("s.Upper").status)
     }
 
     @Test fun onlyMissingEntriesAreScanned() {
