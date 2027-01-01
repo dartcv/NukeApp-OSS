@@ -100,6 +100,7 @@ class ApplicationLoaderProfile : LoaderProfile {
         var bootGuard: BootGuard? = null
         var startup: StartupScan? = null
         var mcp: McpHost? = null
+        val deferred = AtomicBoolean(false)
         val clearBootMarker: () -> Unit = {
             try {
                 bootGuard?.let {
@@ -192,7 +193,13 @@ class ApplicationLoaderProfile : LoaderProfile {
                     recorder.contained("system.boot_marker", Unit) { guard.finish() }
                     recorder.contained("system.restart", Unit) { HostRestart.restart(it) }
                 }
-                val dialog = ScanDialog({ checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } }) {
+                val dialog = ScanDialog(
+                    environment = { checkNotNull(UiEnvironment.current) { "UiEnvironment is not set" } },
+                    blocked = {
+                        val current = UiEnvironment.current
+                        current != null && current.welcomePending && current.needsWelcome()
+                    },
+                ) {
                     recorder.record(OwnerType.SYSTEM, "system.init", FailurePhase.STARTUP, it)
                     Log.e("scan_notice_failed", it)
                 }
@@ -243,9 +250,30 @@ class ApplicationLoaderProfile : LoaderProfile {
                     endpoints::list, endpoints::call, info, { store.current.language.key },
                     { StringTable.keys.associateWith { Strings.byName(it) } },
                 )
-                UiEnvironment.current = UiEnvironment(backend, { resources.resources }, { store.current.theme.night }, BuildConfig.DEBUG, restart) {
+                val environment = UiEnvironment(
+                    backend = backend,
+                    resources = { resources.resources },
+                    night = { store.current.theme.night },
+                    debuggable = BuildConfig.DEBUG,
+                    restart = restart,
+                    needsWelcome = { store.current.global[UiSettings.WELCOMED_KEY] != true },
+                ) {
                     recorder.record(OwnerType.SYSTEM, "system.settings_entry", FailurePhase.STARTUP, it)
                     Log.e("settings_failed", it)
+                }
+                UiEnvironment.current = environment
+                environment.onWelcomeClosed = {
+                    dialog.recheck()
+                    if (deferred.get()) startup.begin()
+                }
+                store.addListener { changed ->
+                    if (changed.global[UiSettings.WELCOMED_KEY] == true) mainThread.post {
+                        val current = UiEnvironment.current
+                        if (current != null && current.welcomePending && !current.welcomeShowing) {
+                            current.welcomePending = false
+                            current.onWelcomeClosed?.invoke()
+                        }
+                    }
                 }
             }
             store.addListener { changed ->
@@ -273,7 +301,11 @@ class ApplicationLoaderProfile : LoaderProfile {
             }
         }
         if (main) {
-            timeline.on(StartupPhase.DEFERRED, "system.queries") { startup?.begin() }
+            timeline.on(StartupPhase.DEFERRED, "system.queries") {
+                deferred.set(true)
+                val environment = UiEnvironment.current
+                if (environment == null || !environment.welcomePending || !environment.needsWelcome()) startup?.begin()
+            }
             timeline.on(StartupPhase.DEFERRED, "system.mcp") {
                 thread(name = "nuke-mcp") {
                     try {

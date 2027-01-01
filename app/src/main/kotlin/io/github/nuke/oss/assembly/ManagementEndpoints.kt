@@ -100,7 +100,7 @@ internal class ManagementEndpoints(
                 capabilities.unlock(null)
                 features.unlock(null)
             }
-            rescan()
+            queries.reset()
             emptyMap()
         },
         "module.queries.get" to read("Tells which code of Douyin was found.") { queries() },

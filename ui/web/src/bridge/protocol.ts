@@ -18,7 +18,7 @@ export interface ModuleInfo {
 }
 
 export interface InitResult {
-  mode: "host" | "standalone" | "dialog";
+  mode: "host" | "welcome" | "standalone" | "dialog";
   info: ModuleInfo;
   language: Language;
   strings: Record<string, string>;

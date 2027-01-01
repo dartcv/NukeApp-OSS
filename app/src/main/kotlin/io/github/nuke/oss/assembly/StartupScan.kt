@@ -16,12 +16,15 @@ internal class StartupScan(
     private val clearBootMarker: () -> Unit,
 ) {
     private val wanted = pending && !safeMode
+    private var begun = false
     private var running = false
+    private var finished = false
     private var bootReady = false
 
-    /** After the first frame. */
+    /** After the first frame, once the welcome no longer holds it back. */
     fun begin() {
-        if (!wanted) return
+        if (!wanted || begun) return
+        begun = true
         running = true
         start()
     }
@@ -29,13 +32,14 @@ internal class StartupScan(
     /** The host has run long enough to count as started. */
     fun bootReady() {
         bootReady = true
-        if (!running) clearBootMarker()
+        if (!running && (!wanted || finished)) clearBootMarker()
     }
 
     /** A scan has ended, with [result] unless it failed; one that the user asked for is not announced. */
     fun ended(result: ScanState.Finished?) {
         if (!running) return
         running = false
+        finished = true
         if (result != null && identified) announce(result)
         if (bootReady) clearBootMarker()
     }

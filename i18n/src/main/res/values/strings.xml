@@ -806,11 +806,6 @@
     <string name="web_lock_query">Not available: this version of Douyin lacks the code it needs</string>
     <string name="web_lock_pending">Waiting for the scan of this Douyin version</string>
     <string name="web_queries">Fit with this Douyin</string>
-    <string name="web_queries_result">Found %1$d of %2$d places in the code</string>
-    <string name="web_queries_running">Searching %1$d of %2$d</string>
-    <string name="web_queries_pending">%1$d still to be searched</string>
-    <string name="web_queries_stopped">The search did not finish. It runs again when Douyin starts next.</string>
-    <string name="web_rescan">Scan again</string>
     <string name="web_info_identity">Douyin code identity</string>
     <string name="scan_analyzing_title">Analyzing Dex</string>
     <string name="scan_analyzing">Running the Dex analysis [%1$d/%2$d]</string>
@@ -821,8 +816,6 @@
     <string name="scan_restart">Restart Douyin</string>
     <string name="scan_later">Later</string>
     <string name="scan_ok">OK</string>
-    <string name="scan_settings">Module settings</string>
-    <string name="web_queries_unidentified">The code version of Douyin is unknown, so each start scans again and some features cannot start</string>
     <string name="web_lock_dependency">A capability it needs is not available now</string>
     <string name="web_capabilities">Capabilities</string>
     <string name="web_capabilities_desc">What features use to act on Douyin. Available: %1$d of %2$d</string>

@@ -60,6 +60,7 @@ class SettingsPage(
     private val workers = List(2) { n -> Executors.newSingleThreadExecutor { Thread(it, "nuke-bridge-$n").apply { isDaemon = true } } }
     private val web = PageView(activity)
     private val session = BridgeSession(backend, workers[0], workers[1], ::evaluate, Host())
+    private val overlay = question != null || mode == "welcome"
     private var dark = isDark
     private val removeListener = backend.addListener { method, _ -> if (method == "config.changed") activity.runOnUiThread(::updateTheme) }
 
@@ -88,9 +89,9 @@ class SettingsPage(
         web.addJavascriptInterface(PageBridge(session), BRIDGE_NAME)
         web.setOnApplyWindowInsetsListener { _, i -> i.also(::updateInsets) }
         layOutEdgeToEdge(window)
-        if (question != null) web.setBackgroundColor(Color.TRANSPARENT)
+        if (overlay) web.setBackgroundColor(Color.TRANSPARENT)
         // The style has to know before the page is first drawn.
-        val document = if (question == null) html else html.replaceFirst("<html", "<html data-dialog")
+        val document = if (!overlay) html else html.replaceFirst("<html", "<html data-dialog")
         web.loadDataWithBaseURL(BASE_URL, document, "text/html", "utf-8", null)
     }
 
@@ -122,7 +123,7 @@ class SettingsPage(
     private val theme: String get() = if (isDark) "dark" else "light"
 
     private fun layOutEdgeToEdge(window: Window) {
-        if (question != null) {
+        if (overlay) {
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             // At once, so that a tap is seen to work while the page still starts.
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -155,7 +156,7 @@ class SettingsPage(
 
     private fun styleBars(window: Window) {
         // What is dimmed is dark.
-        val isDark = isDark || question != null
+        val isDark = isDark || overlay
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.decorView.windowInsetsController?.setSystemBarsAppearance(if (isDark) 0 else light, light)

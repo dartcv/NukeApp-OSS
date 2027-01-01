@@ -15,6 +15,8 @@ import io.github.nuke.oss.ui.show
 /** Shows the startup scan's progress and then a [ScanNotice] inside the host. A failure here must not reach the host. */
 internal class ScanDialog(
     private val environment: () -> UiEnvironment,
+    /** While this says yes, the notice and progress wait for the first-start welcome. */
+    private val blocked: () -> Boolean = { false },
     private val onFailure: (Throwable) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
     private class Progress(val activity: Activity, val dialog: OpenDialog)
@@ -24,7 +26,7 @@ internal class ScanDialog(
     private var progress: Progress? = null
     /** The Activity on which the user put the progress dialog away; it is not put back until another one resumes. */
     private var dismissedOn: Activity? = null
-    private val notice = ScanNotice<Activity>({ usable(it) && scan !is ScanState.Running }, ::show)
+    private val notice = ScanNotice<Activity>({ usable(it) && !blocked() && scan !is ScanState.Running }, ::show)
 
     /** Main thread. */
     fun changed(state: ScanState) = contained {
@@ -34,6 +36,12 @@ internal class ScanDialog(
 
     /** Main thread. */
     fun finished(content: ScanNotice.Content) = contained { notice.finished(content) }
+
+    /** Main thread. Tries again after what held the notice or progress back is gone. */
+    fun recheck() = contained {
+        showProgress()
+        notice.recheck()
+    }
 
     override fun onActivityResumed(activity: Activity) = contained {
         if (dismissedOn !== activity) dismissedOn = null
@@ -59,6 +67,7 @@ internal class ScanDialog(
     }
 
     private fun showProgress() {
+        if (blocked()) return
         val running = scan as? ScanState.Running ?: return
         if (running.total <= 0) return
         val activity = visible?.takeIf(::usable) ?: return
@@ -99,7 +108,6 @@ internal class ScanDialog(
         val result = if (content.failed == 0) Strings.get(R.string.scan_all_found) else Strings.get(R.string.scan_some_missing, content.failed)
         val environment = environment()
         val buttons = ArrayList<DialogButton>()
-        environment.open?.let { open -> buttons += DialogButton(Strings.get(R.string.scan_settings)) { if (!activity.isFinishing) open(activity) } }
         if (content.restart) {
             buttons += DialogButton(Strings.get(R.string.scan_later))
             buttons += DialogButton(Strings.get(R.string.scan_restart), isMain = true) { environment.restart(activity) }

@@ -125,7 +125,7 @@ MCP： tools/call {json} ──校验/解码─┤
 | `Application.attachBaseContext` | 打开模块资源（i18n）、配置、诊断存储；计算宿主代码身份；读取查询缓存 |
 | `Application.onCreate` 之前 | 求解可用性图（查询 → 能力/事件 → 功能，叠加用户开关、失败记录、安全模式）；安装 `CRITICAL` 阶段的处理器引导与功能 |
 | `Application.onCreate` 成功返回后 | 安装 `EARLY` 阶段（默认）的功能 |
-| 首帧之后 | 安装 `DEFERRED` 功能；查询缓存缺失时后台扫描 DexKit 并弹查找进度对话框，保存后提示重启；按配置启动 MCP；延时清除启动崩溃标记 |
+| 首帧之后 | 安装 `DEFERRED` 功能；首次欢迎未回答时先弹欢迎，回答后再在查询缓存缺失时后台扫描 DexKit 并弹查找进度对话框，保存后提示重启；按配置启动 MCP；延时清除启动崩溃标记 |
 
 ### 子进程
 

@@ -6,7 +6,7 @@ import { Restart } from "../components/Restart";
 import { reasonText, TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
 import type { Translate } from "../i18n/i18n";
-import { Badge, Code, Dialog, Empty, Group, Mark, NavRow, type Open, Page, Pages, Pill, Progress, Row } from "../nukeui";
+import { Badge, Code, Dialog, Empty, Group, Mark, NavRow, type Open, Page, Pages, Pill, Row } from "../nukeui";
 import type { AppState } from "../state";
 import { Device } from "./Device";
 
@@ -32,7 +32,6 @@ function Main({ back, open }: { back(): void; open: Open }) {
   return (
     <Page title={t("web_tab_diagnostics")} back={back} backLabel={t("web_back")}>
       <Group title={t("web_actions")} lines={64}>
-        <Rescan />
         <NavRow title={t("web_restart")} subtitle={waiting > 0 && t("web_restart_pending", waiting)} icon={<Badge icon="power" />} onClick={() => show("restart")} />
         <NavRow title={t("web_report")} subtitle={t("web_report_desc")} icon={<Badge icon="report" />} onClick={() => void report()} />
         <NavRow title={t("web_device")} subtitle={t("web_device_desc")} icon={<Badge icon="system" />} onClick={() => open("device")} />
@@ -74,24 +73,6 @@ function Main({ back, open }: { back(): void; open: Open }) {
         : "failure" in shown ? <FailureDialog record={shown.failure} onClose={close} />
         : <TextDialog title={shown.id} text={reasonText(shown.reasons)} onClose={close} />)}
     </Page>
-  );
-}
-
-/** Whether the module found the code it needs in this version of Douyin, and the way to look again. */
-function Rescan() {
-  const { state, store, t } = useApp();
-  const q = state.queries;
-  if (!q || q.total === 0) return null;
-  const running = q.scan.state === "RUNNING";
-  const status = running ? t("web_queries_running", q.scan.done, q.scan.total)
-    : q.scan.state === "FAILED" ? t("web_queries_stopped")
-    : q.pending > 0 ? t("web_queries_pending", q.pending) : t("web_queries_result", q.ok, q.total);
-  const note = !q.identity ? t("web_queries_unidentified") : q.restartRequired ? t("web_feature_restart") : null;
-  return (
-    <Row
-      title={t("web_rescan")} subtitle={note ? `${status}\n${note}` : status} icon={<Badge icon="refresh" />} disabled={running} onClick={() => void store.rescan()}
-      more={running && <Progress value={q.scan.done / Math.max(1, q.scan.total)} />}
-    />
   );
 }
 

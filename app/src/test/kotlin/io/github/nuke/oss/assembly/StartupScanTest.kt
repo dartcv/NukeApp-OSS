@@ -40,6 +40,22 @@ class StartupScanTest {
         assertEquals(emptyList<String>(), log)
     }
 
+    @Test fun beginOnlyStartsOnce() {
+        val s = scan()
+        s.begin()
+        s.begin()
+        assertEquals(listOf("start"), log)
+    }
+
+    @Test fun theBootMarkerWaitsWhileTheWelcomeHoldsTheScan() {
+        val s = scan()
+        s.bootReady()
+        assertEquals(emptyList<String>(), log)
+        s.begin()
+        s.ended(result)
+        assertEquals(listOf("start", "announce 2", "boot"), log)
+    }
+
     @Test fun manualScansAreNotAnnounced() {
         val s = scan()
         s.ended(result)

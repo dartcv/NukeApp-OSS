@@ -805,11 +805,6 @@
     <string name="web_lock_query">目前抖音版本中找不到所需的程式碼，無法使用</string>
     <string name="web_lock_pending">正在等待適配目前抖音版本</string>
     <string name="web_queries">適配目前抖音</string>
-    <string name="web_queries_result">已找到 %1$d / %2$d 處所需程式碼</string>
-    <string name="web_queries_running">正在尋找 %1$d / %2$d</string>
-    <string name="web_queries_pending">有 %1$d 項等待尋找</string>
-    <string name="web_queries_stopped">尋找沒有完成，下次啟動抖音時會重試</string>
-    <string name="web_rescan">重新掃描</string>
     <string name="web_info_identity">抖音程式碼識別碼</string>
     <string name="scan_analyzing_title">正在分析 Dex</string>
     <string name="scan_analyzing">正在進行 Dex 分析[%1$d/%2$d]</string>
@@ -820,8 +815,6 @@
     <string name="scan_restart">重新啟動抖音</string>
     <string name="scan_later">稍後</string>
     <string name="scan_ok">知道了</string>
-    <string name="scan_settings">模塊設定</string>
-    <string name="web_queries_unidentified">無法識別抖音的程式碼版本，每次啟動都要重新掃描，部分功能無法啟動</string>
     <string name="web_lock_dependency">它依賴的能力目前無法使用</string>
     <string name="web_capabilities">能力</string>
     <string name="web_capabilities_desc">功能透過它們操作抖音。可用 %1$d / %2$d</string>

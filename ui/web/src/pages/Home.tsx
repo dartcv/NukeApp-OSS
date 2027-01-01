@@ -6,7 +6,7 @@ import { TextDialog } from "../components/TextDialog";
 import { useApp } from "../context";
 import type { StringKey } from "../i18n/keys.gen";
 import {
-  Badge, Dialog, Empty, Group, type IconName, NavRow, type Open, Page, ProfileCard, Progress, Row, SwitchRow, TextArea, TextField, useLayer, Version,
+  Badge, Dialog, Empty, Group, type IconName, NavRow, type Open, Page, ProfileCard, Row, SwitchRow, TextArea, TextField, useLayer, Version,
 } from "../nukeui";
 
 /** The order of the home page; each category has an icon of its name unless one is given here. */
@@ -39,17 +39,12 @@ export function Home({ open }: { open: Open }) {
 function Sections({ open }: { open: Open }) {
   const { state, store, t } = useApp();
   const [backup, setBackup] = useState(false);
-  const { features, diagnostics: d, queries: q } = state;
+  const { features, diagnostics: d } = state;
   const failures = d?.failures.length ?? 0;
   const waiting = features?.filter((f) => f.restartRequired).length ?? 0;
   return (
     <>
       <Profile onAvatarClick={() => open("device")} />
-      {q?.scan.state === "RUNNING" && (
-        <Group>
-          <Row title={t("web_queries")} subtitle={t("web_queries_running", q.scan.done, q.scan.total)} more={<Progress value={q.scan.done / Math.max(1, q.scan.total)} />} />
-        </Group>
-      )}
       {d && (
         <Group title={t("web_section_safety")}>
           <SwitchRow

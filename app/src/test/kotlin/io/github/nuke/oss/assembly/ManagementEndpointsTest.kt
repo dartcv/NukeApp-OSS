@@ -358,7 +358,7 @@ class ManagementEndpointsTest {
         assertEquals(0, failures.all().size)
         assertFalse(boot.peek().safeMode)
         assertFalse(old.exists() || background.exists())
-        assertEquals(1, rescans)
+        assertEquals(0, rescans)
     }
 
     @Test fun safeModeTakesEffectAfterRestart() {
