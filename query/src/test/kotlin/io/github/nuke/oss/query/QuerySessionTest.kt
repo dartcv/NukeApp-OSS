@@ -11,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Collections
 
 class QuerySessionTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -86,7 +87,7 @@ class QuerySessionTest {
 
     @Test fun secondScanWhileRunningIsRefused() {
         val session = loaded()
-        val second = mutableListOf<Boolean>()
+        val second = Collections.synchronizedList(mutableListOf<Boolean>())
         during = { second += session.scan(::open) }
         assertTrue(session.scan(::open))
         assertEquals(listOf(false, false), second)
