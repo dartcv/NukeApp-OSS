@@ -58,7 +58,7 @@ let diagnostics: Diagnostics = { safeMode: false, safeModeNextStart: false, fail
 
 const token = { allow: [], deny: [], callsPerMinute: 60, createdAt: Date.now(), valid: true, otherAccount: false };
 let mcp: McpState = {
-  enabled: true, running: true, error: null, port: 8722, lan: false, addresses: ["192.168.1.23"], safeMode: false, damaged: query.has("damaged"),
+  enabled: true, running: true, error: null, port: 8724, lan: false, addresses: ["192.168.1.23"], safeMode: false, damaged: query.has("damaged"),
   destructive: [{ id: "group.dismiss", allowed: false }],
   tokens: query.has("empty") ? [] : [
     { ...token, id: "a1", name: "Claude", scopes: ["READ", "WRITE"], peers: [{ type: "GROUP", id: "12345" }], messageEvents: true, expiresAt: null },
